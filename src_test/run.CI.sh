@@ -28,6 +28,9 @@ cp ${INPF}/val.node.r.dat ./
 cp ${INPF}/val.node.c.dat ./
 ../bin/gedatsu_dist_val_partitioner_C -i ./val.node.c.dat -ig graph.dat -n 2
 
+cp ${INPF}/val.node.s.dat ./
+../bin/gedatsu_dist_val_partitioner_S -i ./val.node.s.dat -ig graph.dat -n 2
+
 cp ${INPF}/val.conn.i.dat ./
 ../bin/gedatsu_dist_val_partitioner_I -i ./val.conn.i.dat -ig connectivity.dat -n 2
 
@@ -36,6 +39,9 @@ cp ${INPF}/val.conn.r.dat ./
 
 cp ${INPF}/val.conn.c.dat ./
 ../bin/gedatsu_dist_val_partitioner_C -i ./val.conn.c.dat -ig connectivity.dat -n 2
+
+cp ${INPF}/val.conn.s.dat ./
+../bin/gedatsu_dist_val_partitioner_S -i ./val.conn.s.dat -ig connectivity.dat -n 2
 
 cp ${INPF}/bc.r.dat ./
 ../bin/gedatsu_bc_partitioner_R -i ./bc.r.dat -ig graph.dat -n 2
@@ -67,6 +73,9 @@ cp ${INPC}/val.node.r.dat ./
 cp ${INPC}/val.node.c.dat ./
 ../bin/gedatsu_dist_val_partitioner_C -i ./val.node.c.dat -ig graph.dat -n 2
 
+cp ${INPC}/val.node.s.dat ./
+../bin/gedatsu_dist_val_partitioner_S -i ./val.node.s.dat -ig graph.dat -n 2
+
 cp ${INPC}/val.conn.i.dat ./
 ../bin/gedatsu_dist_val_partitioner_I -i ./val.conn.i.dat -ig connectivity.dat -n 2
 
@@ -75,6 +84,9 @@ cp ${INPC}/val.conn.r.dat ./
 
 cp ${INPC}/val.conn.c.dat ./
 ../bin/gedatsu_dist_val_partitioner_C -i ./val.conn.c.dat -ig connectivity.dat -n 2
+
+cp ${INPC}/val.conn.s.dat ./
+../bin/gedatsu_dist_val_partitioner_S -i ./val.conn.s.dat -ig connectivity.dat -n 2
 
 cp ${INPC}/bc.r.dat ./
 ../bin/gedatsu_bc_partitioner_R -i ./bc.r.dat -ig graph.dat -n 2
