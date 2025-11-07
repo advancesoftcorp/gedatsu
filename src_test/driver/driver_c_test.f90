@@ -409,6 +409,7 @@ contains
     integer(kint), allocatable :: ival(:,:), ival_ans(:,:)
     real(kdouble), allocatable :: rval(:,:), rval_ans(:,:)
     complex(kdouble), allocatable :: cval(:,:), cval_ans(:,:)
+    character(monolis_linelen), allocatable :: sval(:), sval_ans(:)
 
     call monolis_std_global_log_string("gedatsu_dist_val_partitioner_C")
     call monolis_std_global_log_string("gedatsu_dist_val_partitioner_I")
@@ -522,6 +523,47 @@ contains
       call monolis_test_check_eq_C1("gedatsu_conn_val_partitioner_test 0org c-1 3", cval(j,i), cval_ans(j,i))
     enddo
     enddo
+
+
+
+    fname = "parted.0.f/val.conn.s.dat.0"
+    call monolis_input_distval_s(fname, label, n_node, n_dof, sval)
+
+    fname = "parted.0.ans/val.conn.s.dat.0"
+    call monolis_input_distval_s(fname, label, n_node_ans, n_dof_ans, sval_ans)
+
+    call monolis_test_check_eq_I1("gedatsu_conn_val_partitioner_test d-0 1", n_node, n_node_ans)
+    call monolis_test_check_eq_I1("gedatsu_conn_val_partitioner_test d-0 2", n_dof, n_dof_ans)
+
+    do i = 1, n_node
+      if(trim(sval(i)) == trim(sval_ans(i)))then
+        call monolis_test_assert_pass("gedatsu_conn_val_partitioner_test d-0 3")
+      else
+        call monolis_test_assert_fail("gedatsu_conn_val_partitioner_test d-0 3", trim(sval(i))//" /= "//trim(sval_ans(i)))
+      endif
+    enddo
+
+
+
+    deallocate(sval)
+    deallocate(sval_ans)
+
+    fname = "parted.0.f/val.conn.s.dat.1"
+    call monolis_input_distval_s(fname, label, n_node, n_dof, sval)
+
+    fname = "parted.0.ans/val.conn.s.dat.1"
+    call monolis_input_distval_s(fname, label, n_node_ans, n_dof_ans, sval_ans)
+
+    call monolis_test_check_eq_I1("gedatsu_conn_val_partitioner_test d-1 1", n_node, n_node_ans)
+    call monolis_test_check_eq_I1("gedatsu_conn_val_partitioner_test d-1 2", n_dof, n_dof_ans)
+
+    do i = 1, n_node
+      if(trim(sval(i)) == trim(sval_ans(i)))then
+        call monolis_test_assert_pass("gedatsu_conn_val_partitioner_test d-1 3")
+      else
+        call monolis_test_assert_fail("gedatsu_conn_val_partitioner_test d-1 3", trim(sval(i))//" /= "//trim(sval_ans(i)))
+      endif
+    enddo
   end subroutine gedatsu_conn_val_partitioner_test
 
   subroutine gedatsu_nodal_val_partitioner_test()
@@ -534,6 +576,7 @@ contains
     integer(kint), allocatable :: ival(:,:), ival_ans(:,:)
     real(kdouble), allocatable :: rval(:,:), rval_ans(:,:)
     complex(kdouble), allocatable :: cval(:,:), cval_ans(:,:)
+    character(monolis_linelen), allocatable :: sval(:), sval_ans(:)
 
     fname = "parted.0.c/val.node.i.dat.0"
     call monolis_input_distval_i(fname, label, n_node, n_dof, ival)
@@ -642,6 +685,47 @@ contains
     do j = 1, n_dof
       call monolis_test_check_eq_C1("gedatsu_nodal_val_partitioner_test 0org c-1 3", cval(j,i), cval_ans(j,i))
     enddo
+    enddo
+
+
+
+    fname = "parted.0.f/val.node.s.dat.0"
+    call monolis_input_distval_s(fname, label, n_node, n_dof, sval)
+
+    fname = "parted.0.ans/val.node.s.dat.0"
+    call monolis_input_distval_s(fname, label, n_node_ans, n_dof_ans, sval_ans)
+
+    call monolis_test_check_eq_I1("gedatsu_nodal_val_partitioner_test d-0 1", n_node, n_node_ans)
+    call monolis_test_check_eq_I1("gedatsu_nodal_val_partitioner_test d-0 2", n_dof, n_dof_ans)
+
+    do i = 1, n_node
+      if(trim(sval(i)) == trim(sval_ans(i)))then
+        call monolis_test_assert_pass("gedatsu_nodal_val_partitioner_test d-0 3")
+      else
+        call monolis_test_assert_fail("gedatsu_nodal_val_partitioner_test d-0 3", trim(sval(i))//" /= "//trim(sval_ans(i)))
+      endif
+    enddo
+
+
+
+    deallocate(sval)
+    deallocate(sval_ans)
+
+    fname = "parted.0.f/val.node.s.dat.1"
+    call monolis_input_distval_s(fname, label, n_node, n_dof, sval)
+
+    fname = "parted.0.ans/val.node.s.dat.1"
+    call monolis_input_distval_s(fname, label, n_node_ans, n_dof_ans, sval_ans)
+
+    call monolis_test_check_eq_I1("gedatsu_nodal_val_partitioner_test d-1 1", n_node, n_node_ans)
+    call monolis_test_check_eq_I1("gedatsu_nodal_val_partitioner_test d-1 2", n_dof, n_dof_ans)
+
+    do i = 1, n_node
+      if(trim(sval(i)) == trim(sval_ans(i)))then
+        call monolis_test_assert_pass("gedatsu_nodal_val_partitioner_test d-1 3")
+      else
+        call monolis_test_assert_fail("gedatsu_nodal_val_partitioner_test d-1 3", trim(sval(i))//" /= "//trim(sval_ans(i)))
+      endif
     enddo
   end subroutine gedatsu_nodal_val_partitioner_test
 
