@@ -169,7 +169,8 @@ DRIVE5 = $(BIN_DIR)/gedatsu_nodal_graph_partitioner
 DRIVE6 = $(BIN_DIR)/gedatsu_dist_val_partitioner_I
 DRIVE7 = $(BIN_DIR)/gedatsu_dist_val_partitioner_R
 DRIVE8 = $(BIN_DIR)/gedatsu_dist_val_partitioner_C
-DRIVE9 = $(BIN_DIR)/gedatsu_simple_mesh_partitioner
+DRIVE9 = $(BIN_DIR)/gedatsu_dist_val_partitioner_S
+DRIVE10= $(BIN_DIR)/gedatsu_simple_mesh_partitioner
 
 DRV_OBJS1 = $(DRV_OBJSt:.c=.o) ./obj/convert_simple_mesh2graph.o
 DRV_OBJS2 = $(DRV_OBJSt:.c=.o) ./obj/part_bc_R.o
@@ -179,7 +180,8 @@ DRV_OBJS5 = $(DRV_OBJSt:.c=.o) ./obj/part_nodal_graph.o
 DRV_OBJS6 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_I.o
 DRV_OBJS7 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_R.o
 DRV_OBJS8 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_C.o
-DRV_OBJS9 = $(DRV_OBJSt:.c=.o) ./obj/part_simple_mesh.o
+DRV_OBJS9 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_S.o
+DRV_OBJS10= $(DRV_OBJSt:.c=.o) ./obj/part_simple_mesh.o
 
 ##> target
 all: \
@@ -195,7 +197,8 @@ all: \
 	$(DRIVE6) \
 	$(DRIVE7) \
 	$(DRIVE8) \
-	$(DRIVE9)
+	$(DRIVE9) \
+	$(DRIVE10)
 
 lib: \
 	cp_header \
@@ -255,6 +258,9 @@ $(DRIVE8): $(DRV_OBJS8)
 $(DRIVE9): $(DRV_OBJS9)
 	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS9) $(USE_LIB)
 
+$(DRIVE10): $(DRV_OBJS10)
+	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS10) $(USE_LIB)
+
 cp_header:
 	$(CP) ./wrapper/define/gedatsu_def_graph_c.h ./include/
 	$(CP) ./wrapper/graph/gedatsu_graph_convert_c.h ./include/
@@ -276,6 +282,7 @@ clean:
 	$(DRV_OBJS7) \
 	$(DRV_OBJS8) \
 	$(DRV_OBJS9) \
+	$(DRV_OBJS10) \
 	$(LIB_TARGET) \
 	$(TEST_TARGET) \
 	$(TEST_C_TARGET) \
@@ -288,6 +295,7 @@ clean:
 	$(DRIVE7) \
 	$(DRIVE8) \
 	$(DRIVE9) \
+	$(DRIVE10) \
 	$(C_HEADER) \
 	./include/*.mod \
 	./bin/*
