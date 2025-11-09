@@ -8,8 +8,8 @@ program gedatsu_partitioner_simple_mesh
   integer(kint) :: n_node, n_elem, n_base, n_domain
   integer(kint) :: n_nw_dof, n_ew_dof, n_edge
   character(monolis_charlen) :: finname, fiename, dirname
-  character(monolis_charlen) :: finwname, fiewname, fgsname, label
-  logical :: is_get, is_inw, is_iew, is_1_origin, is_given_subdomain
+  character(monolis_charlen) :: finwname, fiewname, fgsname, fview, label
+  logical :: is_get, is_inw, is_iew, is_1_origin, is_given_subdomain, is_view
   integer(kint), allocatable :: elem(:,:)
   integer(kint), allocatable :: node_wgt(:,:)
   integer(kint), allocatable :: edge_wgt(:,:)
@@ -32,6 +32,7 @@ program gedatsu_partitioner_simple_mesh
     write(*,"(a)")"-inw {input node weight filename}: (default) node_weight.dat"
     write(*,"(a)")"-iew {input edge weight filename}: (default) edge_weight.dat"
     write(*,"(a)")"-d {output directory name}: (default) ./parted.0"
+    write(*,"(a)")"--view {ON/OFF}: (default) OFF"
     write(*,"(a)")"--given_subdomain {input subdomain filename}"
     write(*,"(a)")"-h  : help"
     stop monolis_success
@@ -50,6 +51,7 @@ program gedatsu_partitioner_simple_mesh
     write(*,"(a)")"-inw {input node weight filename}: (default) node_weight.dat"
     write(*,"(a)")"-iew {input edge weight filename}: (default) edge_weight.dat"
     write(*,"(a)")"-d {output directory name}: (default) ./parted.0"
+    write(*,"(a)")"--view {ON/OFF}: (default) OFF"
     write(*,"(a)")"--given_subdomain {input subdomain filename}"
     write(*,"(a)")"-h  : help"
   endif
@@ -92,16 +94,25 @@ program gedatsu_partitioner_simple_mesh
   fgsname = ""
   call monolis_get_arg_input_S("--given_subdomain", fgsname, is_given_subdomain)
 
+  fview = ""
+  call monolis_get_arg_input_S("--view", fview, is_view)
+
   if(is_given_subdomain)then
     call monolis_std_log_string2("[input given subdomain filename]", fgsname)
     call gedatsu_get_given_subdomain(fgsname, n_node, is_1_origin, given_domain_id)
+  endif
+
+  if(is_view)then
+    if(trim(fview) /= "ON") is_view = .false.
   endif
 
   call node_partition()
 
   call elem_partition()
 
-  !call visual_parted_mesh(n_node, node, n_elem, n_base, elem, node_graph%vertex_domain_id)
+  if(is_view)then
+    call visual_parted_mesh(n_node, node, n_elem, n_base, elem, node_graph%vertex_domain_id)
+  endif
 
   call monolis_mpi_finalize()
 
