@@ -160,28 +160,11 @@ TST_C_SOURCES = $(addprefix $(TST_WRAP_DIR)/, $(TST_SRC_C_ALL))
 TST_C_OBJS    = $(subst $(TST_WRAP_DIR), $(OBJ_DIR), $(TST_C_SOURCES:.c=.o))
 
 ##> **********
-##> target (4) driver
-DRIVE1 = $(BIN_DIR)/gedatsu_simple_mesh2graph_convertor
-DRIVE2 = $(BIN_DIR)/gedatsu_bc_partitioner_R
-DRIVE3 = $(BIN_DIR)/gedatsu_bc_partitioner_C
-DRIVE4 = $(BIN_DIR)/gedatsu_connectivity_graph_partitioner
-DRIVE5 = $(BIN_DIR)/gedatsu_nodal_graph_partitioner
-DRIVE6 = $(BIN_DIR)/gedatsu_dist_val_partitioner_I
-DRIVE7 = $(BIN_DIR)/gedatsu_dist_val_partitioner_R
-DRIVE8 = $(BIN_DIR)/gedatsu_dist_val_partitioner_C
-DRIVE9 = $(BIN_DIR)/gedatsu_dist_val_partitioner_S
-DRIVE10= $(BIN_DIR)/gedatsu_simple_mesh_partitioner
-
-DRV_OBJS1 = $(DRV_OBJSt:.c=.o) ./obj/convert_simple_mesh2graph.o
-DRV_OBJS2 = $(DRV_OBJSt:.c=.o) ./obj/part_bc_R.o
-DRV_OBJS3 = $(DRV_OBJSt:.c=.o) ./obj/part_bc_C.o
-DRV_OBJS4 = $(DRV_OBJSt:.c=.o) ./obj/part_conn_graph.o
-DRV_OBJS5 = $(DRV_OBJSt:.c=.o) ./obj/part_nodal_graph.o
-DRV_OBJS6 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_I.o
-DRV_OBJS7 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_R.o
-DRV_OBJS8 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_C.o
-DRV_OBJS9 = $(DRV_OBJSt:.c=.o) ./obj/part_dist_val_S.o
-DRV_OBJS10= $(DRV_OBJSt:.c=.o) ./obj/part_simple_mesh.o
+##> target (4) driver - auto detect driver/*.f90
+DRV_SOURCES = $(wildcard $(DRV_DIR)/*.f90)
+DRV_BASENAMES = $(notdir $(basename $(DRV_SOURCES)))
+DRV_TARGETS = $(addprefix $(BIN_DIR)/, $(DRV_BASENAMES))
+DRV_OBJS = $(addprefix $(OBJ_DIR)/, $(addsuffix .o, $(DRV_BASENAMES)))
 
 ##> target
 all: \
@@ -189,16 +172,7 @@ all: \
 	$(LIB_TARGET) \
 	$(TEST_TARGET) \
 	$(TEST_C_TARGET) \
-	$(DRIVE1) \
-	$(DRIVE2) \
-	$(DRIVE3) \
-	$(DRIVE4) \
-	$(DRIVE5) \
-	$(DRIVE6) \
-	$(DRIVE7) \
-	$(DRIVE8) \
-	$(DRIVE9) \
-	$(DRIVE10)
+	$(DRV_TARGETS)
 
 lib: \
 	cp_header \
@@ -231,71 +205,23 @@ $(OBJ_DIR)/%.o: $(WRAP_DIR)/%.c
 $(OBJ_DIR)/%.o: $(TST_WRAP_DIR)/%.c
 	$(CC) $(CFLAGS) $(INCLUDE) -o $@ -c $<
 
-$(DRIVE1): $(DRV_OBJS1)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS1) $(USE_LIB)
-
-$(DRIVE2): $(DRV_OBJS2)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS2) $(USE_LIB)
-
-$(DRIVE3): $(DRV_OBJS3)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS3) $(USE_LIB)
-
-$(DRIVE4): $(DRV_OBJS4)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS4) $(USE_LIB)
-
-$(DRIVE5): $(DRV_OBJS5)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS5) $(USE_LIB)
-
-$(DRIVE6): $(DRV_OBJS6)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS6) $(USE_LIB)
-
-$(DRIVE7): $(DRV_OBJS7)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS7) $(USE_LIB)
-
-$(DRIVE8): $(DRV_OBJS8)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS8) $(USE_LIB)
-
-$(DRIVE9): $(DRV_OBJS9)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS9) $(USE_LIB)
-
-$(DRIVE10): $(DRV_OBJS10)
-	$(LINK) $(FFLAGS) -o $@ $(DRV_OBJS10) $(USE_LIB)
+##> driver auto build rule
+$(BIN_DIR)/%: $(OBJ_DIR)/%.o $(LIB_TARGET)
+	$(LINK) $(FFLAGS) -o $@ $< $(USE_LIB)
 
 cp_header:
-	$(CP) ./wrapper/define/gedatsu_def_graph_c.h ./include/
-	$(CP) ./wrapper/graph/gedatsu_graph_convert_c.h ./include/
-	$(CP) ./wrapper/graph/gedatsu_graph_merge_c.h ./include/
-	$(CP) ./wrapper/graph/gedatsu_graph_handler_c.h ./include/
-	$(CP) ./wrapper/gedatsu.h ./include/
+	@find $(WRAP_DIR) -name "*.h" -exec $(CP) {} $(INC_DIR)/ \;
 
 clean:
 	$(RM) \
 	$(LIB_OBJS) \
 	$(TST_OBJS) \
 	$(TST_C_OBJS) \
-	$(DRV_OBJS1) \
-	$(DRV_OBJS2) \
-	$(DRV_OBJS3) \
-	$(DRV_OBJS4) \
-	$(DRV_OBJS5) \
-	$(DRV_OBJS6) \
-	$(DRV_OBJS7) \
-	$(DRV_OBJS8) \
-	$(DRV_OBJS9) \
-	$(DRV_OBJS10) \
+	$(DRV_OBJS) \
 	$(LIB_TARGET) \
 	$(TEST_TARGET) \
 	$(TEST_C_TARGET) \
-	$(DRIVE1) \
-	$(DRIVE2) \
-	$(DRIVE3) \
-	$(DRIVE4) \
-	$(DRIVE5) \
-	$(DRIVE6) \
-	$(DRIVE7) \
-	$(DRIVE8) \
-	$(DRIVE9) \
-	$(DRIVE10) \
+	$(DRV_TARGETS) \
 	$(C_HEADER) \
 	./include/*.mod \
 	./bin/*
