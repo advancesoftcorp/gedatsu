@@ -10,7 +10,7 @@ LINK   = $(FC)
 ##> directory setting
 INC_DIR = ./include
 MOD_DIR = -J $(INC_DIR)
-INCLUDE_1 = -I $(INC_DIR) -I /usr/include
+INCLUDE_1 = -I $(INC_DIR)
 INCLUDE_2 = -I ./submodule/monolis_utils/include
 USE_LIB = -L./lib -lgedatsu -L./submodule/monolis_utils/lib -lmonolis_utils -lmetis
 BIN_DIR = ./bin
