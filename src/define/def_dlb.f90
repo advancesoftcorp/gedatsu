@@ -1,22 +1,19 @@
 !> dlb モジュール
 module mod_gedatsu_dlb
   use mod_monolis_utils
+  use mod_gedatsu_graph
   implicit none
 
   !> dlb 構造体
   type gedatsu_dlb
     !> DLB 用通信テーブル構造体
-    type(monolis_COM) :: COM
-    !> 更新前の計算点数
-    integer(kint) :: n_vertex_old
-    !integer(kint) :: n_vertex_internal_old
-    !> 更新後の計算点数
-    integer(kint) :: n_vertex_new
-    !integer(kint) :: n_vertex_internal_new
-    !> 更新前の計算点の領域番号
-    integer(kint), allocatable :: domain_id_old(:)
-    !> 更新後の計算点の領域番号
-    integer(kint), allocatable :: domain_id_new(:)
+    type(monolis_COM) :: COM_internal
+    !> DLB 用通信テーブル構造体
+    type(monolis_COM) :: COM_overlap
+    !> 更新前の情報
+    type(gedatsu_graph) :: old
+    !> 更新後の情報
+    type(gedatsu_graph) :: new
     !> 更新前後の計算点の対応関係
     integer(kint), allocatable :: perm(:)
   end type gedatsu_dlb
@@ -41,11 +38,11 @@ contains
     implicit none
     !> [out] dlb 構造体
     type(gedatsu_dlb), intent(out) :: dlb
-    dlb%n_vertex_old = 0
-    dlb%n_vertex_new = 0
-    call monolis_dealloc_I_1d(dlb%domain_id_old)
-    call monolis_dealloc_I_1d(dlb%domain_id_new)
-    call monolis_dealloc_I_1d(dlb%perm)
+!    dlb%n_vertex_old = 0
+!    dlb%n_vertex_new = 0
+!    call monolis_dealloc_I_1d(dlb%domain_id_old)
+!    call monolis_dealloc_I_1d(dlb%domain_id_new)
+!    call monolis_dealloc_I_1d(dlb%perm)
   end subroutine gedatsu_dlb_initialize
 
   !> @ingroup graph_init
