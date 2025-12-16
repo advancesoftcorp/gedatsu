@@ -8,6 +8,30 @@ module mod_gedatsu_graph_convert
 contains
 
   !> @ingroup graph_conv
+  !> 単一メッシュ形式から計算点グラフ形式に変換
+  subroutine gedatsu_convert_simple_mesh_to_nodal_graph(n_node, n_elem, n_base, elem, index, item)
+    implicit none
+    !> [in] 節点数
+    integer(kint), intent(in) :: n_node
+    !> [in] 要素数
+    integer(kint), intent(in) :: n_elem
+    !> [in] 要素を構成する形状関数の数
+    integer(kint), intent(in) :: n_base
+    !> [in] 要素コネクティビティ
+    integer(kint), intent(in) :: elem(:,:)
+    !> [out] 計算点グラフの index 配列
+    integer(kint), allocatable, intent(inout) :: index(:)
+    !> [out] 計算点グラフの item 配列
+    integer(kint), allocatable, intent(inout) :: item(:)
+    integer(kint), allocatable :: c_index(:), c_item(:)
+
+    call gedatsu_convert_simple_mesh_to_connectivity_graph(n_elem, n_base, elem, c_index, c_item)
+
+    call gedatsu_convert_connectivity_graph_to_nodal_graph( &
+      & n_node, n_elem, c_index, c_item, index, item)
+  end subroutine gedatsu_convert_simple_mesh_to_nodal_graph
+
+  !> @ingroup graph_conv
   !> 単一メッシュ形式からコネクティビティグラフ形式に変換
   subroutine gedatsu_convert_simple_mesh_to_connectivity_graph(n_elem, n_base, elem, index, item)
     implicit none
