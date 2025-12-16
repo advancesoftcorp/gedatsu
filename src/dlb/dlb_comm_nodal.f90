@@ -20,138 +20,121 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
     type(gedatsu_update_db), allocatable :: update_db(:)
-    integer(kint) :: i, comm_size, my_rank
-    integer(kint), allocatable :: send_n_node_list(:)
-    integer(kint), allocatable :: recv_n_node_list(:)
+    integer(kint) :: i, j, in, comm_size, my_rank, n_item, n_vertex
+    integer(kint) :: n_send_internal
+    integer(kint), allocatable :: send_n_internal_list(:)
+    integer(kint), allocatable :: recv_n_internal_list(:)
 
-    !# 送信計算点の情報取得
+    !# MPI情報の取得
     my_rank = monolis_mpi_get_local_my_rank(COM%comm)
     comm_size = monolis_mpi_get_local_comm_size(COM%comm)
 
+    !# update_dbの初期化
     allocate(update_db(comm_size))
 
+!    !# 元の領域番号の取得
+!    call gedatsu_dlb_get_domain_id_org(graph, COM, dlb%old%vertex_domain_id)
+
+    !# 各領域への送信計算点の情報を取得
     do i = 1, comm_size
       if(my_rank == i - 1) cycle
 
-      call monolis_alloc_I_1d(update_db(i)%is_send_node, dlb%n_vertex_old)
-      call gedatsu_dlb_get_n_move_vertex(graph, update_db(i)%n_send_node, &
-        & update_db(i)%is_send_node, dlb%domain_id_old, my_rank, i - 1)
+      call monolis_alloc_I_1d(update_db(i)%is_send_node, graph%n_vertex)
+!      call gedatsu_dlb_get_n_move_vertex(graph, update_db(i)%n_send_node, &
+!        & update_db(i)%is_send_node, dlb%old%vertex_domain_id, my_rank, i - 1)
     enddo
 
-    !# 送信計算点の全体情報取得
-    call monolis_alloc_I_1d(send_n_node_list, comm_size)
-    call monolis_alloc_I_1d(recv_n_node_list, comm_size)
+    !# 内部節点のみの送信数を数える
+    call monolis_alloc_I_1d(send_n_internal_list, comm_size)
+    call monolis_alloc_I_1d(recv_n_internal_list, comm_size)
 
     do i = 1, comm_size
-      send_n_node_list(i) = update_db(i)%n_send_node
+      if(update_db(i)%n_send_node == 0) cycle
+      n_send_internal = 0
+      do j = 1, graph%n_internal_vertex
+        if(update_db(i)%is_send_node(j) == 1) n_send_internal = n_send_internal + 1
+      enddo
+      send_n_internal_list(i) = n_send_internal
     enddo
 
-    recv_n_node_list = send_n_node_list
-    call monolis_alltoall_I1(comm_size, recv_n_node_list, COM%comm)
+    recv_n_internal_list = send_n_internal_list
+    call monolis_alltoall_I1(comm_size, recv_n_internal_list, COM%comm)
 
-    !# send recv の構築
-    call gedatsu_dlb_generate_nodal_graph_comm_table(dlb, update_db, &
-      & send_n_node_list, recv_n_node_list, COM)
+    !# COM_internal構造体の初期化
+    call monolis_com_finalize(dlb%COM_internal)
 
-    !# 更新後の部分計算点グラフの全ノード数
-    !dlb%n_vertex_new = 
-  end subroutine gedatsu_dlb_get_nodal_graph_comm_table
-
-  !> @ingroup group_dlb
-  !> データ通信のための通信テーブルの作成
-  subroutine gedatsu_dlb_generate_nodal_graph_comm_table(dlb, update_db, &
-    & send_n_node_list, recv_n_node_list, COM)
-    implicit none
-    !> [in] dlb 構造体
-    type(gedatsu_dlb), intent(inout) :: dlb
-    !> [in] データベース 構造体
-    type(gedatsu_update_db) :: update_db(:)
-    !> [in] dlb 構造体
-    integer(kint) :: send_n_node_list(:)
-    integer(kint) :: recv_n_node_list(:)
-    !> [in] COM 構造体
-    type(monolis_COM), intent(in) :: COM
-    integer(kint) :: i, in, j, n_item
-    integer(kint) :: my_rank, comm_size
-
-    call monolis_com_finalize(dlb%COM)
-
-    my_rank = monolis_mpi_get_local_my_rank(COM%comm)
-    comm_size = monolis_mpi_get_local_comm_size(COM%comm)
-
-    dlb%COM%comm = COM%comm
-    dlb%COM%my_rank = COM%my_rank
-    dlb%COM%comm_size = COM%comm_size
-
-    !# send table の作成
+    !# send table の作成(内部節点のみ)
     n_item = 0
     do i = 1, comm_size
-      if(send_n_node_list(i) /= 0)then
-        dlb%COM%send_n_neib = dlb%COM%send_n_neib + 1
-        n_item = n_item + send_n_node_list(i)
+      if(send_n_internal_list(i) /= 0)then
+        dlb%COM_internal%send_n_neib = dlb%COM_internal%send_n_neib + 1
+        n_item = n_item + send_n_internal_list(i)
       endif
     enddo
 
-    if(dlb%COM%send_n_neib == 0)then
-      call monolis_palloc_I_1d(dlb%COM%send_neib_pe, 1)
-      call monolis_palloc_I_1d(dlb%COM%send_index, 2)
-      call monolis_palloc_I_1d(dlb%COM%send_item, 1)
+    if(dlb%COM_internal%send_n_neib == 0)then
+      call monolis_palloc_I_1d(dlb%COM_internal%send_neib_pe, 1)
+      call monolis_palloc_I_1d(dlb%COM_internal%send_index, 2)
+      call monolis_palloc_I_1d(dlb%COM_internal%send_item, 1)
     else
-      call monolis_palloc_I_1d(dlb%COM%send_neib_pe, dlb%COM%send_n_neib)
-      call monolis_palloc_I_1d(dlb%COM%send_index, dlb%COM%send_n_neib + 1)
-      call monolis_palloc_I_1d(dlb%COM%send_item, n_item)
+      call monolis_palloc_I_1d(dlb%COM_internal%send_neib_pe, dlb%COM_internal%send_n_neib)
+      call monolis_palloc_I_1d(dlb%COM_internal%send_index, dlb%COM_internal%send_n_neib + 1)
+      call monolis_palloc_I_1d(dlb%COM_internal%send_item, n_item)
     endif
 
     in = 0
     do i = 1, comm_size
-      if(send_n_node_list(i) /= 0)then
+      if(send_n_internal_list(i) /= 0)then
         in = in + 1
-        dlb%COM%send_neib_pe(in) = i - 1
-        dlb%COM%send_index(in + 1) = dlb%COM%send_index(in) + send_n_node_list(i)
+        dlb%COM_internal%send_neib_pe(in) = i - 1
+        dlb%COM_internal%send_index(in + 1) = dlb%COM_internal%send_index(in) + send_n_internal_list(i)
       endif
     enddo
 
     in = 0
     do i = 1, comm_size
-      do j = 1, dlb%n_vertex_old
-        if(update_db(i)%n_send_node == 0) cycle
+      if(update_db(i)%n_send_node == 0) cycle
+      do j = 1, graph%n_vertex
         if(update_db(i)%is_send_node(j) == 1)then
           in = in + 1
-          dlb%COM%send_item(in) = j
+          dlb%COM_internal%send_item(in) = j
         endif
       enddo
     enddo
 
-    !# recv table の作成
+    !# 並べ替え用の配列を作成
+    call gedatsu_dlb_create_perm_array(dlb, graph, update_db, COM)
+
+    !# recv table の作成(内部節点のみ)
     n_item = 0
     do i = 1, comm_size
-      if(recv_n_node_list(i) /= 0)then
-        dlb%COM%recv_n_neib = dlb%COM%recv_n_neib + 1
-        n_item = n_item + recv_n_node_list(i)
+      if(recv_n_internal_list(i) /= 0)then
+        dlb%COM_internal%recv_n_neib = dlb%COM_internal%recv_n_neib + 1
+        n_item = n_item + recv_n_internal_list(i)
       endif
     enddo
 
-    if(dlb%COM%recv_n_neib == 0)then
-      call monolis_palloc_I_1d(dlb%COM%recv_neib_pe, 1)
-      call monolis_palloc_I_1d(dlb%COM%recv_index, 2)
-      call monolis_palloc_I_1d(dlb%COM%recv_item, 1)
+    if(dlb%COM_internal%recv_n_neib == 0)then
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, 1)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, 2)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, 1)
     else
-      call monolis_palloc_I_1d(dlb%COM%recv_neib_pe, dlb%COM%recv_n_neib)
-      call monolis_palloc_I_1d(dlb%COM%recv_index, dlb%COM%recv_n_neib + 1)
-      call monolis_palloc_I_1d(dlb%COM%recv_item, n_item)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, dlb%COM_internal%recv_n_neib)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, dlb%COM_internal%recv_n_neib + 1)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, n_item)
     endif
 
     in = 0
     do i = 1, comm_size
-      if(recv_n_node_list(i) /= 0)then
+      if(recv_n_internal_list(i) /= 0)then
         in = in + 1
-        dlb%COM%recv_neib_pe(in) = i - 1
-        dlb%COM%recv_index(in + 1) = dlb%COM%recv_index(in) + recv_n_node_list(i)
+        dlb%COM_internal%recv_neib_pe(in) = i - 1
+        dlb%COM_internal%recv_index(in + 1) = dlb%COM_internal%recv_index(in) + recv_n_internal_list(i)
       endif
     enddo
 
-    call monolis_get_sequence_array_I(dlb%COM%recv_item, n_item, 1, 1)
-  end subroutine gedatsu_dlb_generate_nodal_graph_comm_table
+    call monolis_get_sequence_array_I(dlb%COM_internal%recv_item, n_item, 1, 1)
+  end subroutine gedatsu_dlb_get_nodal_graph_comm_table
 
 !  !> @ingroup group_dlb
 !  !> 動的負荷分散のためのグラフ構造アップデート
@@ -435,29 +418,38 @@ contains
     implicit none
     !> [in] graph 構造体
     type(gedatsu_graph), intent(in) :: graph
-    !> [in] オーバーラップ計算点を含まない送信する計算点数
-    integer(kint) :: n_move_vertex
-    !> [in] オーバーラップ計算点を含まない送信する計算点のフラグ
-    integer(kint) :: is_move(:)
+    !> [out] オーバーラップ計算点を含む送信する計算点数
+    integer(kint), intent(out) :: n_move_vertex
+    !> [out] オーバーラップ計算点を含む送信する計算点のフラグ
+    integer(kint), intent(inout) :: is_move(:)
     !> [in] 元の領域番号
-    integer(kint) :: domain_id_org(:)
+    integer(kint), intent(in) :: domain_id_org(:)
     !> [in] 領域番号
     integer(kint), intent(in) :: my_rank
     integer(kint), intent(in) :: did
     integer(kint) :: i, j, jS, jE, jn
+    integer(kint), allocatable :: is_internal(:)
 
+    !# 内部節点として送信する計算点を判定
+    call monolis_alloc_I_1d(is_internal, graph%n_vertex)
     do i = 1, graph%n_vertex
       if(domain_id_org(i) == my_rank .and. graph%vertex_domain_id(i) == did)then
+        is_internal(i) = 1
         is_move(i) = 1
-      else
-        cycle
       endif
+    enddo
+
+    !# オーバーラップ節点として送信する計算点を判定(ワンホップ隣接)
+    do i = 1, graph%n_vertex
+      if(is_internal(i) == 0) cycle
 
       jS = graph%index(i) + 1
       jE = graph%index(i + 1)
       do j = jS, jE
         jn = graph%item(j)
-        if(domain_id_org(jn) /= did) is_move(jn) = 1
+        if(domain_id_org(jn) == my_rank .and. is_move(jn) == 0)then
+          is_move(jn) = 1
+        endif
       enddo
     enddo
 
@@ -498,25 +490,70 @@ contains
 !    enddo
 !  end subroutine gedatsu_dlb_get_n_move_edge
 
+!  !> @ingroup group_dlb
+!  !> 元の領域番号の取得
+!  subroutine gedatsu_dlb_get_domain_id_org(graph, COM, domain_id_org)
+!    implicit none
+!    !> [in] graph 構造体
+!    type(gedatsu_graph), intent(in) :: graph
+!    !> [in] COM 構造体
+!    type(monolis_COM), intent(in) :: COM
+!    !> [out] 元の領域番号
+!    integer(kint), allocatable, intent(out) :: domain_id_org(:)
+!    integer(kint) :: my_rank
+!    real(kdouble) :: tcomm
+!
+!    call monolis_alloc_I_1d(domain_id_org, graph%n_vertex)
+!
+!    my_rank = monolis_mpi_get_local_my_rank(COM%comm)
+!
+!    domain_id_org = my_rank
+!
+!    call monolis_mpi_update_I(COM, 1, domain_id_org, tcomm)
+!  end subroutine gedatsu_dlb_get_domain_id_org
+
   !> @ingroup group_dlb
-  !> 元の領域番号の取得
-  subroutine gedatsu_dlb_get_domain_id_org(graph, COM, domain_id_org)
+  !> データを送ることでなくなった成分を詰めるための並べ替え配列の作成
+  subroutine gedatsu_dlb_create_perm_array(dlb, graph, update_db, COM)
     implicit none
+    !> [inout] dlb 構造体
+    type(gedatsu_dlb), intent(inout) :: dlb
     !> [in] graph 構造体
     type(gedatsu_graph), intent(in) :: graph
+    !> [in] データベース 構造体
+    type(gedatsu_update_db), intent(in) :: update_db(:)
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
-    !> [out] 元の領域番号
-    integer(kint), allocatable :: domain_id_org(:)
-    integer(kint) :: my_rank
-    real(kdouble) :: tcomm
+    integer(kint) :: i, j, in_internal, comm_size
+    integer(kint), allocatable :: is_send(:)
 
-    call monolis_alloc_I_1d(domain_id_org, graph%n_vertex)
+    comm_size = monolis_mpi_get_local_comm_size(COM%comm)
 
-    my_rank = monolis_mpi_get_local_my_rank(COM%comm)
+    !# 送信する全ての計算点を判定
+    call monolis_alloc_I_1d(is_send, graph%n_vertex)
 
-    domain_id_org = my_rank
+    do i = 1, comm_size
+      if(update_db(i)%n_send_node == 0) cycle
+      do j = 1, graph%n_vertex
+        if(update_db(i)%is_send_node(j) == 1)then
+          is_send(j) = 1
+        endif
+      enddo
+    enddo
 
-    call monolis_mpi_update_I(COM, 1, domain_id_org, tcomm)
-  end subroutine gedatsu_dlb_get_domain_id_org
+    !# perm 配列の作成: 内部節点を先に、オーバーラップ節点を後に配置
+    call monolis_alloc_I_1d(dlb%perm, graph%n_vertex)
+    dlb%perm = -1
+
+    in_internal = 0
+
+    !# 残る内部節点の番号を付与
+    do i = 1, graph%n_internal_vertex
+      if(is_send(i) == 0)then
+        in_internal = in_internal + 1
+        dlb%perm(i) = in_internal
+      endif
+    enddo
+  end subroutine gedatsu_dlb_create_perm_array
 end module mod_gedatsu_dlb_comm_nodal
+
