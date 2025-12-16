@@ -24,71 +24,85 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
+    dlb%n_vertex_old = graph%n_vertex
+
     call monolis_com_get_n_internal_vertex(COM, graph%n_internal_vertex)
 
     call gedatsu_graph_repartition_with_weight(graph, COM, node_wgt, edge_wgt)
 
     call gedatsu_dlb_get_domain_id_org(graph, COM, dlb%domain_id_old)
+
     call monolis_alloc_I_1d(dlb%domain_id_new, graph%n_vertex)
+
     dlb%domain_id_new = graph%vertex_domain_id
   end subroutine gedatsu_dlb_analysis_with_weight
 
   !> @ingroup group_dlb
   !> 負荷分散：ノードグラフ情報のマネジメント構造体の確保
-  subroutine gedatsu_dlb_construct_nodal_graph_manager(dlb, COM)
+  subroutine gedatsu_dlb_construct_nodal_graph_manager(dlb, graph, COM)
     implicit none
     !> [in] dlb 構造体
     type(gedatsu_dlb) :: dlb
+    !> [in,out] graph 構造体
+    type(gedatsu_graph), intent(in) :: graph
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
+    call gedatsu_dlb_get_nodal_graph_comm_table(dlb, graph, COM)
   end subroutine gedatsu_dlb_construct_nodal_graph_manager
 
   !> @ingroup group_dlb
   !> 負荷分散：付随グラフ情報のマネジメント構造体の確保
-  subroutine gedatsu_dlb_construct_connectivity_graph_manager(dlb_node, dlb_conn, COM)
+  subroutine gedatsu_dlb_construct_connectivity_graph_manager(dlb_node, dlb_conn, graph, COM)
     implicit none
     !> [in] dlb 構造体
-    type(gedatsu_dlb) :: dlb_node
+    type(gedatsu_dlb), intent(in) :: dlb_node
     !> [in] dlb 構造体
     type(gedatsu_dlb) :: dlb_conn
+    !> [in] graph 構造体
+    type(gedatsu_graph), intent(in) :: graph
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
+    call gedatsu_dlb_get_conn_graph_comm_table(dlb_node, dlb_conn, graph, COM)
   end subroutine gedatsu_dlb_construct_connectivity_graph_manager
 
-  !> @ingroup group_dlb
-  !> 負荷分散：ノードグラフ情報のアップデート（配列のメモリ再確保）
-  subroutine gedatsu_dlb_update_nodal_graph(dlb, graph_org, graph_new, COM)
+  subroutine gedatsu_dlb_get_new_n_vertex(dlb, n_vertex)
     implicit none
     !> [in] dlb 構造体
     type(gedatsu_dlb) :: dlb
-    !> [in,out] graph 構造体
-    type(gedatsu_graph) :: graph_org
-    !> [in,out] graph 構造体
-    type(gedatsu_graph) :: graph_new
-    !> [in,out] graph 構造体
-    type(gedatsu_graph) :: graph_tmp
-    !> [in] COM 構造体
-    type(monolis_COM), intent(in) :: COM
-!    integer(kint), allocatable :: recv_global_id(:)
-!    integer(kint), allocatable :: recv_domain_org(:)
-!    integer(kint) :: comm_size
-!
-!    comm_size = monolis_mpi_get_local_comm_size(COM%comm)
-!
-!    call gedatsu_dlb_get_nodal_graph_comm_table(dlb, graph_org, COM)
-!
-!    call gedatsu_dlb_get_temporary_nodal_graph(dlb, graph_org, graph_tmp, &
-!      & recv_global_id, recv_domain_org, COM)
-!
-!    call gedatsu_dlb_get_new_nodal_graph(graph_tmp, graph_new, COM)
-!
-!    call gedatsu_dlb_get_nodal_graph_comm_table_modify(dlb, graph_new, &
-!      & recv_global_id, recv_domain_org, COM)
-!
-!    call gedatsu_dlb_get_perm_array(dlb, graph_org, graph_new)
-  end subroutine gedatsu_dlb_update_nodal_graph
+    !> [out] 更新後のノード数
+    integer(kint), intent(out) :: n_vertex
+    n_vertex = dlb%n_vertex_new
+  end subroutine gedatsu_dlb_get_new_n_vertex
+
+!  !> @ingroup group_dlb
+!  !> 負荷分散：ノードグラフ情報のアップデート（配列のメモリ再確保）
+!  subroutine gedatsu_dlb_update_nodal_graph(dlb, graph_org, graph_new, COM)
+!    implicit none
+!    !> [in] dlb 構造体
+!    type(gedatsu_dlb) :: dlb
+!    !> [in,out] graph 構造体
+!    type(gedatsu_graph) :: graph_org
+!    !> [in,out] graph 構造体
+!    type(gedatsu_graph) :: graph_new
+!    !> [in,out] graph 構造体
+!    type(gedatsu_graph) :: graph_tmp
+!    !> [in] COM 構造体
+!    type(monolis_COM), intent(in) :: COM
+!!    integer(kint), allocatable :: recv_global_id(:)
+!!    integer(kint), allocatable :: recv_domain_org(:)
+!!
+!!    call gedatsu_dlb_get_temporary_nodal_graph(dlb, graph_org, graph_tmp, &
+!!      & recv_global_id, recv_domain_org, COM)
+!!
+!!    call gedatsu_dlb_get_new_nodal_graph(graph_tmp, graph_new, COM)
+!!
+!!    call gedatsu_dlb_get_nodal_graph_comm_table_modify(dlb, graph_new, &
+!!      & recv_global_id, recv_domain_org, COM)
+!!
+!!    call gedatsu_dlb_get_perm_array(dlb, graph_org, graph_new)
+!  end subroutine gedatsu_dlb_update_nodal_graph
 
   !> @ingroup group_dlb
   !> 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保）
@@ -105,11 +119,6 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 !    integer(kint), allocatable :: recv_global_id(:)
-!    integer(kint) :: comm_size
-!
-!    comm_size = monolis_mpi_get_local_comm_size(COM%comm)
-!
-!    call gedatsu_dlb_get_conn_graph_comm_table(dlb, nodal_graph_org, conn_graph_org, COM)
 !
 !    call gedatsu_dlb_get_temporary_conn_graph(dlb, nodal_graph_org, nodal_graph_new, &
 !      & conn_graph_org, conn_graph_new, recv_global_id, COM)
@@ -143,11 +152,11 @@ contains
       enddo
     enddo
 
-    call monolis_SendRecv_I(dlb%COM_node%send_n_neib, dlb%COM_node%send_neib_pe, &
-       & dlb%COM_node%recv_n_neib, dlb%COM_node%recv_neib_pe, &
-       & dlb%COM_node%send_index, dlb%COM_node%send_item, &
-       & dlb%COM_node%recv_index, dlb%COM_node%recv_item, &
-       & var_org, var_new, ndof, dlb%COM_node%comm)
+    call monolis_SendRecv_I(dlb%COM%send_n_neib, dlb%COM%send_neib_pe, &
+       & dlb%COM%recv_n_neib, dlb%COM%recv_neib_pe, &
+       & dlb%COM%send_index, dlb%COM%send_item, &
+       & dlb%COM%recv_index, dlb%COM%recv_item, &
+       & var_org, var_new, ndof, dlb%COM%comm)
   end subroutine gedatsu_dlb_update_I_1d
 
   !> @ingroup group_dlb
@@ -172,11 +181,11 @@ contains
       enddo
     enddo
 
-    call monolis_SendRecv_R(dlb%COM_node%send_n_neib, dlb%COM_node%send_neib_pe, &
-       & dlb%COM_node%recv_n_neib, dlb%COM_node%recv_neib_pe, &
-       & dlb%COM_node%send_index, dlb%COM_node%send_item, &
-       & dlb%COM_node%recv_index, dlb%COM_node%recv_item, &
-       & var_org, var_new, ndof, dlb%COM_node%comm)
+    call monolis_SendRecv_R(dlb%COM%send_n_neib, dlb%COM%send_neib_pe, &
+       & dlb%COM%recv_n_neib, dlb%COM%recv_neib_pe, &
+       & dlb%COM%send_index, dlb%COM%send_item, &
+       & dlb%COM%recv_index, dlb%COM%recv_item, &
+       & var_org, var_new, ndof, dlb%COM%comm)
   end subroutine gedatsu_dlb_update_R_1d
 
   !> @ingroup group_dlb
@@ -201,11 +210,11 @@ contains
       enddo
     enddo
 
-    call monolis_SendRecv_C(dlb%COM_node%send_n_neib, dlb%COM_node%send_neib_pe, &
-       & dlb%COM_node%recv_n_neib, dlb%COM_node%recv_neib_pe, &
-       & dlb%COM_node%send_index, dlb%COM_node%send_item, &
-       & dlb%COM_node%recv_index, dlb%COM_node%recv_item, &
-       & var_org, var_new, ndof, dlb%COM_node%comm)
+    call monolis_SendRecv_C(dlb%COM%send_n_neib, dlb%COM%send_neib_pe, &
+       & dlb%COM%recv_n_neib, dlb%COM%recv_neib_pe, &
+       & dlb%COM%send_index, dlb%COM%send_item, &
+       & dlb%COM%recv_index, dlb%COM%recv_item, &
+       & var_org, var_new, ndof, dlb%COM%comm)
   end subroutine gedatsu_dlb_update_C_1d
 
   !> @ingroup group_dlb

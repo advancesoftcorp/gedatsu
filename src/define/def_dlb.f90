@@ -6,13 +6,13 @@ module mod_gedatsu_dlb
   !> dlb 構造体
   type gedatsu_dlb
     !> DLB 用通信テーブル構造体
-    type(monolis_COM) :: COM_node
-    !> DLB 用通信テーブル構造体
-    type(monolis_COM) :: COM_edge
+    type(monolis_COM) :: COM
     !> 更新前の計算点数
     integer(kint) :: n_vertex_old
+    !integer(kint) :: n_vertex_internal_old
     !> 更新後の計算点数
     integer(kint) :: n_vertex_new
+    !integer(kint) :: n_vertex_internal_new
     !> 更新前の計算点の領域番号
     integer(kint), allocatable :: domain_id_old(:)
     !> 更新後の計算点の領域番号
