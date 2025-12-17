@@ -103,8 +103,42 @@ contains
       enddo
     enddo
 
-    !# 並べ替え用の配列を作成
+    !# 送信側の並べ替え用の配列を作成
     call gedatsu_dlb_create_perm_array(dlb_conn, graph, update_db, COM)
+
+    !# recv table の作成(内部要素のみ)
+    n_item = 0
+    do i = 1, comm_size
+      if(recv_n_list(i) /= 0)then
+        dlb%COM_internal%recv_n_neib = dlb%COM_internal%recv_n_neib + 1
+        n_item = n_item + recv_n_list(i)
+      endif
+    enddo
+
+    if(dlb%COM_internal%recv_n_neib == 0)then
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, 1)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, 2)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, 1)
+    else
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, dlb%COM_internal%recv_n_neib)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, dlb%COM_internal%recv_n_neib + 1)
+      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, n_item)
+    endif
+
+    in = 0
+    do i = 1, comm_size
+      if(recv_n_list(i) /= 0)then
+        in = in + 1
+        dlb%COM_internal%recv_neib_pe(in) = i - 1
+        dlb%COM_internal%recv_index(in + 1) = dlb%COM_internal%recv_index(in) + recv_n_list(i)
+      endif
+    enddo
+
+    in = maxval(dlb%perm)
+    call monolis_get_sequence_array_I(dlb%COM_internal%recv_item, n_item, in + 1, 1)
+
+    dlb%new%n_internal_vertex = in + n_item
+    dlb%new%n_vertex = in + n_item
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
 
   subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb(dlb, is_send, rank)
@@ -128,215 +162,20 @@ contains
     enddo
   end subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb
 
-!  !> @ingroup group_dlb
-!  !> 動的負荷分散のためのグラフ構造アップデート
-!  subroutine gedatsu_dlb_get_temporary_conn_graph(dlb, nodal_graph_org, nodal_graph_new, &
-!    & conn_graph_org, conn_graph_new, recv_global_id, COM)
-!    implicit none
-!    !> [in] dlb 構造体
-!    type(gedatsu_dlb), intent(inout) :: dlb
-!    !> [in] graph 構造体
-!    type(gedatsu_graph), intent(inout) :: nodal_graph_org
-!    type(gedatsu_graph), intent(inout) :: nodal_graph_new
-!    type(gedatsu_graph), intent(inout) :: conn_graph_org
-!    type(gedatsu_graph), intent(inout) :: conn_graph_new
-!    type(gedatsu_graph) :: graph_temp
-!    !> [in] COM 構造体
-!    type(monolis_COM), intent(in) :: COM
-!    integer(kint) :: n_recv_node, n_recv_edge, n_send_edge, n_recv_conn
-!    integer(kint) :: n_merge_edge, n_item
-!    integer(kint) :: i, j, jS, jE, in, jn, i1, my_rank, id1, id2
-!    !integer(kint), allocatable :: domain_id_org(:)
-!    integer(kint), allocatable :: recv_global_id(:)
-!    integer(kint), allocatable :: send_edge(:)
-!    integer(kint), allocatable :: recv_edge(:)
-!    !integer(kint), allocatable :: is_merge_node(:)
-!    integer(kint), allocatable :: is_merge_edge(:)
-!    !integer(kint), allocatable :: global_node_id_tmp(:)
-!    integer(kint), allocatable :: global_conn_id_tmp(:)
-!    !integer(kint), allocatable :: my_edge(:,:)
-!    integer(kint), allocatable :: recv_conn_index(:)
-!    integer(kint), allocatable :: recv_conn_item(:)
-!    integer(kint), allocatable :: recv_global_id_tmp(:)
-!    integer(kint), allocatable :: recv_global_id_used(:)
-!    integer(kint), allocatable :: is_dup(:)
-!
-!    my_rank = monolis_mpi_get_local_my_rank(COM%comm)
-!
-!    !# 計算点の送受信
-!    n_recv_node = dlb%COM_node%recv_index(dlb%COM_node%recv_n_neib + 1)
-!
-!    call monolis_alloc_I_1d(recv_global_id, n_recv_node)
-!
-!    call monolis_SendRecv_I(dlb%COM_node%send_n_neib, dlb%COM_node%send_neib_pe, &
-!       & dlb%COM_node%recv_n_neib, dlb%COM_node%recv_neib_pe, &
-!       & dlb%COM_node%send_index, dlb%COM_node%send_item, &
-!       & dlb%COM_node%recv_index, dlb%COM_node%recv_item, &
-!       & conn_graph_org%vertex_id, recv_global_id, 1, dlb%COM_node%comm)
-!
-!    !# エッジの送受信
-!    n_send_edge = conn_graph_org%index(conn_graph_org%n_vertex + 1)
-!    n_recv_edge = dlb%COM_edge%recv_index(dlb%COM_edge%recv_n_neib + 1)
-!
-!    call monolis_alloc_I_1d(send_edge, 2*n_send_edge)
-!    call monolis_alloc_I_1d(recv_edge, 2*n_recv_edge)
-!
-!    do i = 1, conn_graph_org%n_vertex
-!      jS = conn_graph_org%index(i) + 1
-!      jE = conn_graph_org%index(i + 1)
-!      do j = jS, jE
-!        in = conn_graph_org%item(j)
-!        send_edge(2*j-1) = conn_graph_org%vertex_id(i)
-!        send_edge(2*j  ) = nodal_graph_org%vertex_id(in)
-!      enddo
-!    enddo
-!
-!    call monolis_SendRecv_I(dlb%COM_edge%send_n_neib, dlb%COM_edge%send_neib_pe, &
-!       & dlb%COM_edge%recv_n_neib, dlb%COM_edge%recv_neib_pe, &
-!       & dlb%COM_edge%send_index, dlb%COM_edge%send_item, &
-!       & dlb%COM_edge%recv_index, dlb%COM_edge%recv_item, &
-!       & send_edge, recv_edge, 2, dlb%COM_edge%comm)
-!
-!    !# 2 次元エッジ配列を conn 情報に変換
-!    if(n_recv_edge > 0)then
-!      n_recv_conn = 1
-!      do i = 1, n_recv_edge - 1
-!        if(recv_edge(2*i-1) /= recv_edge(2*i+1)) n_recv_conn = n_recv_conn + 1
-!      enddo
-!
-!      call monolis_alloc_I_1d(recv_conn_index, n_recv_conn + 1)
-!      call monolis_alloc_I_1d(recv_conn_item, n_recv_edge)
-!
-!      n_recv_conn = 1
-!      recv_conn_index(2) = 1
-!      do i = 1, n_recv_edge - 1
-!        if(recv_edge(2*i-1) /= recv_edge(2*i+1))then
-!          n_recv_conn = n_recv_conn + 1
-!          recv_conn_index(n_recv_conn + 1) = recv_conn_index(n_recv_conn) + 1
-!        else
-!          recv_conn_index(n_recv_conn + 1) = recv_conn_index(n_recv_conn + 1) + 1
-!        endif
-!      enddo
-!
-!      do i = 1, n_recv_edge
-!        recv_conn_item(i) = recv_edge(2*i)
-!      enddo
-!    else
-!      n_recv_conn = 0
-!      call monolis_alloc_I_1d(recv_conn_index, 1)
-!      call monolis_alloc_I_1d(recv_conn_item, 1)
-!    endif
-!
-!    !# graph_temp に global ID のまま結合
-!    graph_temp%n_vertex = conn_graph_org%n_vertex + n_recv_conn
-!
-!    call monolis_alloc_I_1d(graph_temp%vertex_id, graph_temp%n_vertex)
-!    call monolis_alloc_I_1d(graph_temp%index, graph_temp%n_vertex + 1)
-!    call monolis_alloc_I_1d(graph_temp%item, n_send_edge + n_recv_edge)
-!
-!    !# conn_graph_org section
-!    do i = 1, conn_graph_org%n_vertex
-!      graph_temp%vertex_id(i) = conn_graph_org%vertex_id(i)
-!    enddo
-!
-!    do i = 1, conn_graph_org%n_vertex + 1
-!      graph_temp%index(i) = conn_graph_org%index(i)
-!    enddo
-!
-!    do i = 1, n_send_edge
-!      in = conn_graph_org%item(i)
-!      graph_temp%item(i) = nodal_graph_org%vertex_id(in)
-!    enddo
-!
-!    !# recv_conn section
-!    do i = conn_graph_org%n_vertex + 1, graph_temp%n_vertex
-!      graph_temp%vertex_id(i) = recv_global_id(i - conn_graph_org%n_vertex)
-!    enddo
-!
-!    do i = conn_graph_org%n_vertex + 1, graph_temp%n_vertex
-!      graph_temp%index(i + 1) = recv_conn_index(i - conn_graph_org%n_vertex + 1) + graph_temp%index(conn_graph_org%n_vertex + 1)
-!    enddo
-!
-!    do i = n_send_edge + 1, n_send_edge + n_recv_edge
-!      graph_temp%item(i) = recv_conn_item(i - n_send_edge)
-!    enddo
-!
-!    !# recv_conn 中の重複削除
-!    call monolis_alloc_I_1d(global_conn_id_tmp, conn_graph_org%n_vertex)
-!    global_conn_id_tmp = conn_graph_org%vertex_id
-!    call monolis_qsort_I_1d(global_conn_id_tmp, 1, conn_graph_org%n_vertex)
-!
-!    call monolis_alloc_I_1d(recv_global_id_tmp, n_recv_conn)
-!    recv_global_id_tmp = recv_global_id
-!    call monolis_qsort_I_1d(recv_global_id_tmp, 1, n_recv_conn)
-!    call monolis_alloc_I_1d(recv_global_id_used, n_recv_conn)
-!
-!    call monolis_alloc_I_1d(is_dup, graph_temp%n_vertex)
-!    do i = conn_graph_org%n_vertex + 1, graph_temp%n_vertex
-!      in = graph_temp%vertex_id(i)
-!      call monolis_bsearch_I(global_conn_id_tmp, 1, conn_graph_org%n_vertex, in, id1)
-!      call monolis_bsearch_I(recv_global_id_tmp, 1, n_recv_conn, in, id2)
-!      recv_global_id_used(id2) = recv_global_id_used(id2) + 1
-!      if(id1 /= -1 .or. recv_global_id_used(id2) > 1)then
-!        is_dup(i) = 1
-!      endif
-!    enddo
-!    call monolis_dealloc_I_1d(global_conn_id_tmp)
-!
-!    !# 検索用配列の作成（nodal_graph_new のグローバル節点 id）
-!    call monolis_alloc_I_1d(global_conn_id_tmp, nodal_graph_new%n_vertex)
-!    global_conn_id_tmp = nodal_graph_new%vertex_id
-!    call monolis_qsort_I_1d(global_conn_id_tmp, 1, nodal_graph_new%n_vertex)
-!
-!    !# マージする conn 数の取得
-!    call monolis_alloc_I_1d(is_merge_edge, graph_temp%n_vertex)
-!
-!    aa:do i = 1, graph_temp%n_vertex
-!      if(is_dup(i) == 1) cycle
-!      jS = graph_temp%index(i) + 1
-!      jE = graph_temp%index(i + 1)
-!      is_merge_edge(i) = 1
-!      do j = jS, jE
-!        i1 = graph_temp%item(j)
-!        call monolis_bsearch_I(global_conn_id_tmp, 1, nodal_graph_new%n_vertex, i1, id1)
-!        if(id1 == - 1)then
-!          is_merge_edge(i) = 0
-!          cycle aa
-!        endif
-!      enddo
-!    enddo aa
-!
-!    n_merge_edge = 0
-!    n_item = 0
-!    do i = 1, graph_temp%n_vertex
-!      if(is_merge_edge(i) == 1)then
-!        n_merge_edge = n_merge_edge + 1
-!        n_item = n_item + graph_temp%index(i + 1) - graph_temp%index(i)
-!      endif
-!    enddo
-!
-!    !# conn_graph_new の作成
-!    conn_graph_new%n_vertex = n_merge_edge
-!    call monolis_alloc_I_1d(conn_graph_new%vertex_id, conn_graph_new%n_vertex)
-!    call monolis_alloc_I_1d(conn_graph_new%index, conn_graph_new%n_vertex + 1)
-!    call monolis_alloc_I_1d(conn_graph_new%item, n_item)
-!
-!    in = 0
-!    jn = 0
-!    do i = 1, graph_temp%n_vertex
-!      jS = graph_temp%index(i) + 1
-!      jE = graph_temp%index(i + 1)
-!      if(is_merge_edge(i) == 1)then
-!        in = in + 1
-!        conn_graph_new%vertex_id(in) = graph_temp%vertex_id(i)
-!        conn_graph_new%index(in + 1) = conn_graph_new%index(in) + jE - jS + 1
-!        do j = jS, jE
-!          jn = jn + 1
-!          conn_graph_new%item(jn) = graph_temp%item(j)
-!        enddo
-!      endif
-!    enddo
-!  end subroutine gedatsu_dlb_get_temporary_conn_graph
+  !> @ingroup group_dlb
+  !> 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保）
+  subroutine gedatsu_dlb_update_conn_graph_main(dlb, graph_org, graph_new, COM)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb
+    !> [in,out] graph 構造体
+    type(gedatsu_graph) :: graph_org
+    !> [in,out] graph 構造体
+    type(gedatsu_graph) :: graph_new
+    !> [in] COM 構造体
+    type(monolis_COM), intent(in) :: COM
+
+  end subroutine gedatsu_dlb_update_conn_graph_main
 
   !> @ingroup group_dlb
   !> TBA
