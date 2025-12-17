@@ -32,16 +32,13 @@ contains
     !# update_dbの初期化
     allocate(update_db(comm_size))
 
-!    !# 元の領域番号の取得
-!    call gedatsu_dlb_get_domain_id_org(graph, COM, dlb%old%vertex_domain_id)
-
     !# 各領域への送信計算点の情報を取得
     do i = 1, comm_size
-      if(my_rank == i - 1) cycle
+      if(i - 1 == my_rank) cycle
 
       call monolis_alloc_I_1d(update_db(i)%is_send_node, graph%n_vertex)
-!      call gedatsu_dlb_get_n_move_vertex(graph, update_db(i)%n_send_node, &
-!        & update_db(i)%is_send_node, dlb%old%vertex_domain_id, my_rank, i - 1)
+      call gedatsu_dlb_get_n_move_vertex(graph, update_db(i)%n_send_node, &
+        & update_db(i)%is_send_node, dlb%new%vertex_domain_id, my_rank, i - 1)
     enddo
 
     !# 内部節点のみの送信数を数える
@@ -133,7 +130,10 @@ contains
       endif
     enddo
 
-    call monolis_get_sequence_array_I(dlb%COM_internal%recv_item, n_item, 1, 1)
+    in = maxval(dlb%perm)
+    call monolis_get_sequence_array_I(dlb%COM_internal%recv_item, n_item, in + 1, 1)
+
+    dlb%new%n_internal_vertex = in + n_item
   end subroutine gedatsu_dlb_get_nodal_graph_comm_table
 
 !  !> @ingroup group_dlb

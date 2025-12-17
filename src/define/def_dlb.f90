@@ -10,9 +10,9 @@ module mod_gedatsu_dlb
     type(monolis_COM) :: COM_internal
     !> DLB 用通信テーブル構造体
     type(monolis_COM) :: COM_overlap
-    !> 更新前の情報
+    !> 更新前の情報（ただし、domain_id だけは更新後の情報）
     type(gedatsu_graph) :: old
-    !> 更新後の情報
+    !> 更新後の情報（節点数も更新されている）
     type(gedatsu_graph) :: new
     !> 更新前後の計算点の対応関係
     integer(kint), allocatable :: perm(:)

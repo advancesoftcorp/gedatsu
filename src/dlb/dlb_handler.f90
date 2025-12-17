@@ -24,17 +24,15 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
-    dlb%n_vertex_old = graph%n_vertex
+    dlb%old%n_vertex = graph%n_vertex
 
     call monolis_com_get_n_internal_vertex(COM, graph%n_internal_vertex)
 
     call gedatsu_graph_repartition_with_weight(graph, COM, node_wgt, edge_wgt)
 
-    call gedatsu_dlb_get_domain_id_org(graph, COM, dlb%domain_id_old)
+    call monolis_alloc_I_1d(dlb%old%vertex_domain_id, graph%n_vertex)
 
-    call monolis_alloc_I_1d(dlb%domain_id_new, graph%n_vertex)
-
-    dlb%domain_id_new = graph%vertex_domain_id
+    dlb%old%vertex_domain_id = graph%vertex_domain_id
   end subroutine gedatsu_dlb_analysis_with_weight
 
   !> @ingroup group_dlb
@@ -73,8 +71,17 @@ contains
     type(gedatsu_dlb) :: dlb
     !> [out] 更新後のノード数
     integer(kint), intent(out) :: n_vertex
-    n_vertex = dlb%n_vertex_new
+    n_vertex = dlb%new%n_vertex
   end subroutine gedatsu_dlb_get_new_n_vertex
+
+  subroutine gedatsu_dlb_get_new_n_internal_vertex(dlb, n_internal_vertex)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb
+    !> [out] 更新後のノード数
+    integer(kint), intent(out) :: n_internal_vertex
+    n_internal_vertex = dlb%new%n_internal_vertex
+  end subroutine gedatsu_dlb_get_new_n_internal_vertex
 
 !  !> @ingroup group_dlb
 !  !> 負荷分散：ノードグラフ情報のアップデート（配列のメモリ再確保）
@@ -143,8 +150,9 @@ contains
     !> [in,out] アップデート後の配列
     integer(kint) :: var_new(:)
     integer(kint) :: i, in, j
+    real(kdouble) :: tcomm
 
-    do i = 1, dlb%n_vertex_new
+    do i = 1, dlb%old%n_vertex
       in = dlb%perm(i)
       if(in == -1) cycle
       do j = 1, ndof
@@ -152,11 +160,20 @@ contains
       enddo
     enddo
 
-    call monolis_SendRecv_I(dlb%COM%send_n_neib, dlb%COM%send_neib_pe, &
-       & dlb%COM%recv_n_neib, dlb%COM%recv_neib_pe, &
-       & dlb%COM%send_index, dlb%COM%send_item, &
-       & dlb%COM%recv_index, dlb%COM%recv_item, &
-       & var_org, var_new, ndof, dlb%COM%comm)
+    call monolis_SendRecv_I( &
+      dlb%COM_internal%send_n_neib, &
+      dlb%COM_internal%send_neib_pe, &
+      dlb%COM_internal%recv_n_neib, &
+      dlb%COM_internal%recv_neib_pe, &
+      dlb%COM_internal%send_index, &
+      dlb%COM_internal%send_item, &
+      dlb%COM_internal%recv_index, &
+      dlb%COM_internal%recv_item, &
+      var_org, var_new, ndof, &
+      dlb%COM_internal%comm)
+
+    call monolis_mpi_update_I( &
+      dlb%COM_overlap, ndof, var_new, tcomm)
   end subroutine gedatsu_dlb_update_I_1d
 
   !> @ingroup group_dlb
@@ -172,8 +189,9 @@ contains
     !> [in,out] アップデート後の配列
     real(kdouble) :: var_new(:)
     integer(kint) :: i, in, j
+    real(kdouble) :: tcomm
 
-    do i = 1, dlb%n_vertex_new
+    do i = 1, dlb%old%n_vertex
       in = dlb%perm(i)
       if(in == -1) cycle
       do j = 1, ndof
@@ -181,11 +199,20 @@ contains
       enddo
     enddo
 
-    call monolis_SendRecv_R(dlb%COM%send_n_neib, dlb%COM%send_neib_pe, &
-       & dlb%COM%recv_n_neib, dlb%COM%recv_neib_pe, &
-       & dlb%COM%send_index, dlb%COM%send_item, &
-       & dlb%COM%recv_index, dlb%COM%recv_item, &
-       & var_org, var_new, ndof, dlb%COM%comm)
+    call monolis_SendRecv_R( &
+      dlb%COM_internal%send_n_neib, &
+      dlb%COM_internal%send_neib_pe, &
+      dlb%COM_internal%recv_n_neib, &
+      dlb%COM_internal%recv_neib_pe, &
+      dlb%COM_internal%send_index, &
+      dlb%COM_internal%send_item, &
+      dlb%COM_internal%recv_index, &
+      dlb%COM_internal%recv_item, &
+      var_org, var_new, ndof, &
+      dlb%COM_internal%comm)
+
+    call monolis_mpi_update_R( &
+      dlb%COM_overlap, ndof, var_new, tcomm)
   end subroutine gedatsu_dlb_update_R_1d
 
   !> @ingroup group_dlb
@@ -201,8 +228,9 @@ contains
     !> [in,out] アップデート後の配列
     complex(kdouble) :: var_new(:)
     integer(kint) :: i, in, j
+    real(kdouble) :: tcomm
 
-    do i = 1, dlb%n_vertex_new
+    do i = 1, dlb%old%n_vertex
       in = dlb%perm(i)
       if(in == -1) cycle
       do j = 1, ndof
@@ -210,77 +238,86 @@ contains
       enddo
     enddo
 
-    call monolis_SendRecv_C(dlb%COM%send_n_neib, dlb%COM%send_neib_pe, &
-       & dlb%COM%recv_n_neib, dlb%COM%recv_neib_pe, &
-       & dlb%COM%send_index, dlb%COM%send_item, &
-       & dlb%COM%recv_index, dlb%COM%recv_item, &
-       & var_org, var_new, ndof, dlb%COM%comm)
+    call monolis_SendRecv_C( &
+      dlb%COM_internal%send_n_neib, &
+      dlb%COM_internal%send_neib_pe, &
+      dlb%COM_internal%recv_n_neib, &
+      dlb%COM_internal%recv_neib_pe, &
+      dlb%COM_internal%send_index, &
+      dlb%COM_internal%send_item, &
+      dlb%COM_internal%recv_index, &
+      dlb%COM_internal%recv_item, &
+      var_org, var_new, ndof, &
+      dlb%COM_internal%comm)
+
+    call monolis_mpi_update_C( &
+      dlb%COM_overlap, ndof, var_new, tcomm)
   end subroutine gedatsu_dlb_update_C_1d
 
-  !> @ingroup group_dlb
-  !> TBA
-  subroutine gedatsi_dlb_get_local_conn(nodal_graph_new, conn_graph_new)
-    implicit none
-    !> [in] graph 構造体
-    type(gedatsu_graph) :: nodal_graph_new
-    !> [in,out] graph 構造体
-    type(gedatsu_graph) :: conn_graph_new
-    integer(kint) :: i, id, idx
-    integer(kint), allocatable :: perm(:)
-    integer(kint), allocatable :: ids(:)
-
-    call monolis_alloc_I_1d(perm, nodal_graph_new%n_vertex)
-
-    call monolis_get_sequence_array_I(perm, nodal_graph_new%n_vertex, 1, 1)
-
-    call monolis_alloc_I_1d(ids, nodal_graph_new%n_vertex)
-
-    ids = nodal_graph_new%vertex_id
-
-    call monolis_qsort_I_2d(ids, perm, 1, nodal_graph_new%n_vertex)
-
-    do i = 1, conn_graph_new%index(conn_graph_new%n_vertex + 1)
-      id = conn_graph_new%item(i)
-      call monolis_bsearch_I(ids, 1, nodal_graph_new%n_vertex, id, idx)
-      if(idx == -1) stop "gedatsi_dlb_get_local_conn 1"
-      conn_graph_new%item(i) = perm(idx)
-    enddo
-  end subroutine gedatsi_dlb_get_local_conn
-
-  !> @ingroup dev_graph_dlb
-  !> var_org から var_new にコピーする際の permtation 配列（-1 は送信してなくなる計算点であり、スキップする）
-  subroutine gedatsu_dlb_get_perm_array(dlb, graph_org, graph_new)
-    implicit none
-    !> [in,out] dlb 構造体
-    type(gedatsu_dlb) :: dlb
-    !> [in] graph 構造体
-    type(gedatsu_graph) :: graph_org
-    !> [in] graph 構造体
-    type(gedatsu_graph) :: graph_new
-    integer(kint) :: i, val, pos
-    integer(kint), allocatable :: gid(:), idx(:)
-
-    dlb%n_vertex_old = graph_org%n_vertex
-    dlb%n_vertex_new = graph_new%n_vertex
-
-    call monolis_alloc_I_1d(dlb%perm, graph_new%n_vertex)
-
-    call monolis_alloc_I_1d(gid, graph_org%n_vertex)
-    call monolis_alloc_I_1d(idx, graph_org%n_vertex)
-
-    gid = graph_org%vertex_id
-    call monolis_get_sequence_array_I(idx, graph_org%n_vertex, 1, 1)
-    call monolis_qsort_I_2d(gid, idx, 1, graph_org%n_vertex)
-
-    do i = 1, graph_new%n_vertex
-      val = graph_new%vertex_id(i)
-      call monolis_bsearch_I(gid, 1, graph_org%n_vertex, val, pos)
-      if(pos == -1)then
-        dlb%perm(i) = -1
-      else
-        dlb%perm(i) = idx(pos)
-      endif
-    enddo
-  end subroutine gedatsu_dlb_get_perm_array
+!  !> @ingroup group_dlb
+!  !> TBA
+!  subroutine gedatsi_dlb_get_local_conn(nodal_graph_new, conn_graph_new)
+!    implicit none
+!    !> [in] graph 構造体
+!    type(gedatsu_graph) :: nodal_graph_new
+!    !> [in,out] graph 構造体
+!    type(gedatsu_graph) :: conn_graph_new
+!    integer(kint) :: i, id, idx
+!    integer(kint), allocatable :: perm(:)
+!    integer(kint), allocatable :: ids(:)
+!
+!    call monolis_alloc_I_1d(perm, nodal_graph_new%n_vertex)
+!
+!    call monolis_get_sequence_array_I(perm, nodal_graph_new%n_vertex, 1, 1)
+!
+!    call monolis_alloc_I_1d(ids, nodal_graph_new%n_vertex)
+!
+!    ids = nodal_graph_new%vertex_id
+!
+!    call monolis_qsort_I_2d(ids, perm, 1, nodal_graph_new%n_vertex)
+!
+!    do i = 1, conn_graph_new%index(conn_graph_new%n_vertex + 1)
+!      id = conn_graph_new%item(i)
+!      call monolis_bsearch_I(ids, 1, nodal_graph_new%n_vertex, id, idx)
+!      if(idx == -1) stop "gedatsi_dlb_get_local_conn 1"
+!      conn_graph_new%item(i) = perm(idx)
+!    enddo
+!  end subroutine gedatsi_dlb_get_local_conn
+!
+!  !> @ingroup dev_graph_dlb
+!  !> var_org から var_new にコピーする際の permtation 配列（-1 は送信してなくなる計算点であり、スキップする）
+!  subroutine gedatsu_dlb_get_perm_array(dlb, graph_org, graph_new)
+!    implicit none
+!    !> [in,out] dlb 構造体
+!    type(gedatsu_dlb) :: dlb
+!    !> [in] graph 構造体
+!    type(gedatsu_graph) :: graph_org
+!    !> [in] graph 構造体
+!    type(gedatsu_graph) :: graph_new
+!    integer(kint) :: i, val, pos
+!    integer(kint), allocatable :: gid(:), idx(:)
+!
+!    dlb%n_vertex_old = graph_org%n_vertex
+!    dlb%n_vertex_new = graph_new%n_vertex
+!
+!    call monolis_alloc_I_1d(dlb%perm, graph_new%n_vertex)
+!
+!    call monolis_alloc_I_1d(gid, graph_org%n_vertex)
+!    call monolis_alloc_I_1d(idx, graph_org%n_vertex)
+!
+!    gid = graph_org%vertex_id
+!    call monolis_get_sequence_array_I(idx, graph_org%n_vertex, 1, 1)
+!    call monolis_qsort_I_2d(gid, idx, 1, graph_org%n_vertex)
+!
+!    do i = 1, graph_new%n_vertex
+!      val = graph_new%vertex_id(i)
+!      call monolis_bsearch_I(gid, 1, graph_org%n_vertex, val, pos)
+!      if(pos == -1)then
+!        dlb%perm(i) = -1
+!      else
+!        dlb%perm(i) = idx(pos)
+!      endif
+!    enddo
+!  end subroutine gedatsu_dlb_get_perm_array
 
 end module mod_gedatsu_dlb_handler
