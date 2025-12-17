@@ -21,9 +21,11 @@ contains
     type(monolis_COM), intent(in) :: COM
     type(gedatsu_update_db), allocatable :: update_db(:)
     integer(kint) :: i, j, in, comm_size, my_rank, n_item, n_vertex
+    integer(kint) :: n_recv_overlap, n_overlap_vertex, n_send_overlap
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
+    integer(kint), allocatable :: send_gid(:), displs(:), all_overlap_gid(:)
 
     !# MPI情報の取得
     my_rank = monolis_mpi_get_local_my_rank(COM%comm)
@@ -171,7 +173,7 @@ contains
       
       in = 0
       do i = 1, comm_size
-        if(send_n_overlap_list(i) == 0) cycle
+        if(send_n_list(i) == 0) cycle
         
         do j = 1, graph%n_vertex
           if(update_db(i)%is_send_node(j) == 1)then
@@ -208,7 +210,26 @@ contains
 
     dlb%new%n_vertex = dlb%new%n_internal_vertex + n_overlap_vertex
 
+    call monolis_alloc_I_1d(dlb%new%vertex_id, dlb%new%n_vertex)
+
+    in = 0
+    do i = 1, dlb%old%n_vertex
+      if(dlb%perm(i) == -1) cycle
+      in = in + 1
+      j = dlb%perm(i)
+      dlb%new%vertex_id(in) = dlb%old%vertex_id(j)
+    enddo
+
+    do i = dlb%new%n_internal_vertex + 1, dlb%new%n_vertex
+      dlb%new%vertex_id(i) = all_overlap_gid(i - dlb%new%n_internal_vertex)
+    enddo
+
     !# halo 通信の構築
+    call monolis_com_get_comm_table_parallel( &
+      dlb%new%n_internal_vertex, &
+      dlb%new%n_vertex, &
+      dlb%new%vertex_id, &
+      dlb%COM_overlap)
   end subroutine gedatsu_dlb_get_nodal_graph_comm_table
 
 !  !> @ingroup group_dlb
