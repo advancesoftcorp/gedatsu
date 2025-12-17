@@ -12,7 +12,7 @@ INC_DIR = ./include
 MOD_DIR = -J $(INC_DIR)
 INCLUDE_1 = -I $(INC_DIR)
 INCLUDE_2 = -I ./submodule/monolis_utils/include
-USE_LIB = -L./lib -lgedatsu -L./submodule/monolis_utils/lib -lmonolis_utils -lmetis
+USE_LIB = -L./lib -lgedatsu -L./submodule/monolis_utils/lib -lmonolis_utils -lparmetis -lmetis
 BIN_DIR = ./bin
 SRC_DIR = ./src
 TST_DIR = ./src_test
@@ -182,7 +182,7 @@ $(LIB_TARGET): $(LIB_OBJS)
 	$(AR) $@ $(LIB_OBJS)
 
 $(TEST_TARGET): $(TST_OBJS)
-	$(LINK) $(FFLAGS) -o $@ $(TST_OBJS) $(USE_LIB)
+	$(LINK) $(FFLAGS) $(INCLUDE) -o $@ $(TST_OBJS) $(USE_LIB)
 
 $(TEST_C_TARGET): $(TST_C_OBJS)
 	$(LINK) $(FFLAGS) $(INCLUDE) -o $@ $(TST_C_OBJS) $(USE_LIB)

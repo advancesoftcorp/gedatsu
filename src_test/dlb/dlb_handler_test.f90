@@ -1,9 +1,7 @@
 !> 動的負荷分散テストモジュール
 module mod_gedatsu_dlb_handler_test
   use mod_monolis_utils
-  use mod_gedatsu_graph
-  use mod_gedatsu_dlb
-  use mod_gedatsu_dlb_handler
+  use mod_gedatsu
   implicit none
 
 contains
@@ -38,11 +36,12 @@ contains
     integer(kint), allocatable :: node_wgt(:,:)
     integer(kint), allocatable :: edge_wgt(:,:)
     integer(kint) :: n_vertex, n_internal
+    integer(kint) :: i
 
     write(*,"(a)")"gedatsu_dlb_analysis_test"
 
     !# MPI初期化（シングルプロセス想定）
-    call monolis_com_initialize(COM)
+    call monolis_com_finalize(COM)
     COM%comm = 0
     COM%my_rank = 0
     COM%comm_size = 1
@@ -147,8 +146,8 @@ contains
     enddo
 
     !# COM構造体の初期化（ダミー）
-    call monolis_com_initialize(dlb%COM_internal)
-    call monolis_com_initialize(dlb%COM_overlap)
+    call monolis_com_finalize(dlb%COM_internal)
+    call monolis_com_finalize(dlb%COM_overlap)
     dlb%COM_internal%comm = 0
     dlb%COM_overlap%comm = 0
 

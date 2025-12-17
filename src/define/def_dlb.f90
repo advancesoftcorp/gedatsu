@@ -36,8 +36,8 @@ contains
     type(gedatsu_dlb), intent(out) :: dlb
 
     !# COM 構造体の初期化
-    call monolis_com_initialize(dlb%COM_internal)
-    call monolis_com_initialize(dlb%COM_overlap)
+    call monolis_com_finalize(dlb%COM_internal)
+    call monolis_com_finalize(dlb%COM_overlap)
 
     !# graph 構造体の初期化
     call gedatsu_graph_initialize(dlb%old)

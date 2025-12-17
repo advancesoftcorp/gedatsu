@@ -1,9 +1,7 @@
 !> 動的負荷分散テストモジュール
 module mod_gedatsu_dlb_comm_nodal_test
   use mod_monolis_utils
-  use mod_gedatsu_graph
-  use mod_gedatsu_dlb
-  use mod_gedatsu_dlb_comm_nodal
+  use mod_gedatsu
   implicit none
 
 contains
@@ -18,7 +16,7 @@ contains
     write(*,"(a)")"gedatsu_dlb_get_domain_id_org_test"
 
     !# MPI初期化（シングルプロセス想定）
-    call monolis_com_initialize(COM)
+    call monolis_com_finalize(COM)
     COM%comm = 0
     COM%my_rank = 0
     COM%comm_size = 1
@@ -162,7 +160,7 @@ contains
     !# 初期化
     call gedatsu_dlb_initialize(dlb)
     call gedatsu_graph_initialize(graph)
-    call monolis_com_initialize(COM)
+    call monolis_com_finalize(COM)
 
     n_vertex = 10
     comm_size = 1

@@ -1,9 +1,7 @@
 !> 動的負荷分散テストモジュール
 module mod_gedatsu_dlb_comm_conn_test
   use mod_monolis_utils
-  use mod_gedatsu_graph
-  use mod_gedatsu_dlb
-  use mod_gedatsu_dlb_comm_conn
+  use mod_gedatsu
   implicit none
 
 contains
