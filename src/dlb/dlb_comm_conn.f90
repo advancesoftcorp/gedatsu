@@ -172,8 +172,18 @@ contains
     type(gedatsu_graph) :: graph_org
     !> [in,out] graph 構造体
     type(gedatsu_graph) :: graph_new
+    !> graph 構造体
+    type(gedatsu_graph) :: graph_tmp
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
+
+    !# (1) perm 配列から、自領域に残る要素を graph_org から graph_new にコピー（グローバル節点番号）
+
+    !# (2) dlb%COM_internal の通信テーブルで、要素を送信し、受信した要素情報を graph_tmp に格納（グローバル節点番号）
+
+    !# (3) graph_new に graph_tmp を足す（グローバル節点番号）
+
+    !# (4) graph_new の item をグローバル節点番号からローカル節点番号に変換
 
   end subroutine gedatsu_dlb_update_conn_graph_main
 
