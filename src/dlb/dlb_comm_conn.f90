@@ -188,6 +188,8 @@ contains
     integer(kint), allocatable :: recv_edge_item(:)
     integer(kint), allocatable :: send_item_dummy(:)
     integer(kint), allocatable :: recv_item_dummy(:)
+    integer(kint), allocatable :: send_n_edge_per_elem(:)
+    integer(kint), allocatable :: recv_n_edge_per_elem(:)
 
     !# (1) perm 配列から、自領域に残る要素を graph_org からカウント
     n_remain = 0
@@ -254,24 +256,38 @@ contains
       dlb_conn%COM_internal%recv_index, recv_item_dummy, &
       send_conn_gid, recv_conn_gid, 1, COM%comm)
     
-    !# エッジの index 配列を受信
-    call monolis_alloc_I_1d(recv_edge_index, n_recv + 1)
+    !# 各要素のエッジ数（節点数）を計算して配列に格納
+    call monolis_alloc_I_1d(send_n_edge_per_elem, n_send)
+    call monolis_alloc_I_1d(recv_n_edge_per_elem, n_recv)
+    
+    do i = 1, n_send
+      send_n_edge_per_elem(i) = send_edge_index(i + 1) - send_edge_index(i)
+    enddo
+    
+    !# 各要素のエッジ数情報を送信
     call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
       dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
       dlb_conn%COM_internal%send_index, send_item_dummy, &
       dlb_conn%COM_internal%recv_index, recv_item_dummy, &
-      send_edge_index, recv_edge_index, n_send + 1, COM%comm)
+      send_n_edge_per_elem, recv_n_edge_per_elem, 1, COM%comm)
+    
+    !# 受信側のindex配列を構築
+    call monolis_alloc_I_1d(recv_edge_index, n_recv + 1)
+    recv_edge_index(1) = 0
+    do i = 1, n_recv
+      recv_edge_index(i + 1) = recv_edge_index(i) + recv_n_edge_per_elem(i)
+    enddo
     
     !# 受信するエッジの総数を計算
     n_recv_edge = recv_edge_index(n_recv + 1)
     
-    !# エッジの item 配列を受信
+    !# エッジの item 配列を受信（可変長）
     call monolis_alloc_I_1d(recv_edge_item, n_recv_edge)
-    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+    call monolis_SendRecv_V_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
       dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
       dlb_conn%COM_internal%send_index, send_item_dummy, &
       dlb_conn%COM_internal%recv_index, recv_item_dummy, &
-      send_edge_item, recv_edge_item, n_send_edge, COM%comm)
+      send_edge_item, recv_edge_item, send_edge_index, recv_edge_index, COM%comm)
     
     !# graph_tmp に受信データを格納
     graph_tmp%n_vertex = n_recv
