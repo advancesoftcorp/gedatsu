@@ -103,10 +103,12 @@ contains
 
   !> @ingroup group_dlb
   !> 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保）
-  subroutine gedatsu_dlb_update_connectivity_graph(dlb, graph_org, graph_new, COM)
+  subroutine gedatsu_dlb_update_connectivity_graph(dlb_node, dlb_conn, graph_org, graph_new, COM)
     implicit none
     !> [in] dlb 構造体
-    type(gedatsu_dlb) :: dlb
+    type(gedatsu_dlb) :: dlb_node
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb_conn
     !> [in,out] graph 構造体
     type(gedatsu_graph) :: graph_org
     !> [in,out] graph 構造体
@@ -114,7 +116,7 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
-    call gedatsu_dlb_update_conn_graph_main(dlb, graph_org, graph_new, COM)
+    call gedatsu_dlb_update_conn_graph_main(dlb_node, dlb_conn, graph_org, graph_new, COM)
   end subroutine gedatsu_dlb_update_connectivity_graph
 
   !> @ingroup group_dlb

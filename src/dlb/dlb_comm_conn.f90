@@ -164,10 +164,12 @@ contains
 
   !> @ingroup group_dlb
   !> 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保）
-  subroutine gedatsu_dlb_update_conn_graph_main(dlb, graph_org, graph_new, COM)
+  subroutine gedatsu_dlb_update_conn_graph_main(dlb_node, dlb_conn, graph_org, graph_new, COM)
     implicit none
     !> [in] dlb 構造体
-    type(gedatsu_dlb) :: dlb
+    type(gedatsu_dlb) :: dlb_node
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb_conn
     !> [in,out] graph 構造体
     type(gedatsu_graph) :: graph_org
     !> [in,out] graph 構造体
@@ -176,12 +178,143 @@ contains
     type(gedatsu_graph) :: graph_tmp
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
+    integer(kint) :: i, j, jS, jE, in, jn, n_remain, n_recv, n_send
+    integer(kint) :: n_send_edge, n_recv_edge, n_total_edge
+    integer(kint), allocatable :: send_conn_gid(:)
+    integer(kint), allocatable :: recv_conn_gid(:)
+    integer(kint), allocatable :: send_edge_index(:)
+    integer(kint), allocatable :: recv_edge_index(:)
+    integer(kint), allocatable :: send_edge_item(:)
+    integer(kint), allocatable :: recv_edge_item(:)
 
-    !# (1) perm 配列から、自領域に残る要素を graph_org から graph_new にコピー（グローバル節点番号）
+    !# (1) perm 配列から、自領域に残る要素を graph_org からカウント
+    n_remain = 0
+    do i = 1, graph_org%n_vertex
+      if(dlb_conn%perm(i) /= -1) n_remain = n_remain + 1
+    enddo
+    
+    n_total_edge = 0
+    do i = 1, graph_org%n_vertex
+      if(dlb_conn%perm(i) /= -1)then
+        n_total_edge = n_total_edge + (graph_org%index(i + 1) - graph_org%index(i))
+      endif
+    enddo
 
-    !# (2) dlb%COM_internal の通信テーブルで、要素を送信し、受信した要素情報を graph_tmp に格納（グローバル節点番号）
+    !# (2) dlb_conn%COM_internal の通信テーブルで、要素を送信し、受信した要素情報を graph_tmp に格納（グローバル節点番号）
+    !# 送信データの準備
+    n_send = dlb_conn%COM_internal%send_index(dlb_conn%COM_internal%send_n_neib + 1)
+!    call monolis_alloc_I_1d(send_conn_gid, n_send)
+    
+    !# 送信する要素のグローバルIDを収集
+!ここ不要かも
+!    do i = 1, n_send
+!      in = dlb_conn%COM_internal%send_item(i)
+!      send_conn_gid(i) = graph_org%vertex_id(in)
+!    enddo
+    
+    !# 送信するエッジ情報の準備
+    n_send_edge = 0
+    do i = 1, n_send
+      in = dlb_conn%COM_internal%send_item(i)
+      n_send_edge = n_send_edge + (graph_org%index(in + 1) - graph_org%index(in))
+    enddo
+    
+    call monolis_alloc_I_1d(send_edge_index, n_send + 1)
+    call monolis_alloc_I_1d(send_edge_item, n_send_edge)
+    
+    send_edge_index(1) = 0
+    jn = 0
+    do i = 1, n_send
+      in = dlb_conn%COM_internal%send_item(i)
+      jS = graph_org%index(in) + 1
+      jE = graph_org%index(in + 1)
+      
+      do j = jS, jE
+        jn = jn + 1
+        send_edge_item(jn) = graph_org%item(j)
+      enddo
+      send_edge_index(i + 1) = jn
+    enddo
+    
+    !# 受信データの準備
+    n_recv = dlb_conn%COM_internal%recv_index(dlb_conn%COM_internal%recv_n_neib + 1)
+    call monolis_alloc_I_1d(recv_conn_gid, n_recv)
+    
+!    !# 要素のグローバルIDを受信
+!    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+!      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+!      dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
+!      dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
+!      send_conn_gid, recv_conn_gid, 1, COM%comm)
+!    
+!    !# エッジのindex配列を受信
+!    call monolis_alloc_I_1d(recv_edge_index, n_recv + 1)
+!    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+!      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+!      dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
+!      dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
+!      send_edge_index, recv_edge_index, n_send + 1, COM%comm)
+    
+    !# 受信するエッジの総数を計算
+    n_recv_edge = recv_edge_index(n_recv + 1)
+    
+    !# エッジのitem配列を受信
+!    call monolis_alloc_I_1d(recv_edge_item, n_recv_edge)
+!    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+!      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+!      dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
+!      dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
+!      send_edge_item, recv_edge_item, n_send_edge, COM%comm)
+    
+    !# graph_tmp に受信データを格納
+!    graph_tmp%n_vertex = n_recv
+!    call monolis_alloc_I_1d(graph_tmp%vertex_id, n_recv)
+!    call monolis_alloc_I_1d(graph_tmp%index, n_recv + 1)
+!    call monolis_alloc_I_1d(graph_tmp%item, n_recv_edge)
+
+!    graph_tmp%vertex_id = recv_conn_gid
+!    graph_tmp%index = recv_edge_index
+!    graph_tmp%item = recv_edge_item
 
     !# (3) graph_new に graph_tmp を足す（グローバル節点番号）
+    graph_new%n_vertex = n_remain + n_recv
+    n_total_edge = n_total_edge + n_recv_edge
+    
+    call monolis_alloc_I_1d(graph_new%vertex_id, graph_new%n_vertex)
+    call monolis_alloc_I_1d(graph_new%index, graph_new%n_vertex + 1)
+    call monolis_alloc_I_1d(graph_new%item, n_total_edge)
+    
+    !# 残る要素をコピー
+    in = 0
+    jn = 0
+    graph_new%index(1) = 0
+    do i = 1, graph_org%n_vertex
+      if(dlb_conn%perm(i) == -1) cycle
+      in = in + 1
+      graph_new%vertex_id(in) = graph_org%vertex_id(i)
+      
+      jS = graph_org%index(i) + 1
+      jE = graph_org%index(i + 1)
+      do j = jS, jE
+        jn = jn + 1
+        graph_new%item(jn) = graph_org%item(j)
+      enddo
+      graph_new%index(in + 1) = jn
+    enddo
+    
+    !# 受信した要素を追加
+    do i = 1, n_recv
+      in = in + 1
+      graph_new%vertex_id(in) = graph_tmp%vertex_id(i)
+      
+      jS = graph_tmp%index(i) + 1
+      jE = graph_tmp%index(i + 1)
+      do j = jS, jE
+        jn = jn + 1
+        graph_new%item(jn) = graph_tmp%item(j)
+      enddo
+      graph_new%index(in + 1) = jn
+    enddo
 
     !# (4) graph_new の item をグローバル節点番号からローカル節点番号に変換
 
