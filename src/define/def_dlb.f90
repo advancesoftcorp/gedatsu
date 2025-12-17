@@ -22,12 +22,8 @@ module mod_gedatsu_dlb
   type gedatsu_update_db
     !> 送信計算点数
     integer(kint) :: n_send_node = 0
-    !> 送信エッジ数
-    integer(kint) :: n_send_conn = 0
     !> 送信する計算点フラグ
     integer(kint), allocatable :: is_send_node(:)
-    !> 送信するエッジフラグ
-    integer(kint), allocatable :: is_send_conn(:)
   end type gedatsu_update_db
 
 contains
