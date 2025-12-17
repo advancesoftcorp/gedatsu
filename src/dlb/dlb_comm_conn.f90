@@ -374,45 +374,5 @@ contains
       if(is_send_conn(i) == 1) n_send_conn = n_send_conn + 1
     enddo
   end subroutine gedatsu_dlb_get_n_move_connectivity
-!
-!  !> @ingroup group_dlb
-!  !> 更新後のグラフの取得
-!  subroutine gedatsu_dlb_get_conn_graph_comm_table_modify(dlb, graph_new, recv_global_id, COM)
-!    implicit none
-!    !> [in] dlb 構造体
-!    type(gedatsu_dlb), intent(inout) :: dlb
-!    !> [in] graph 構造体
-!    type(gedatsu_graph), intent(inout) :: graph_new
-!    !> [in] COM 構造体
-!    type(monolis_COM), intent(in) :: COM
-!    !> [in] recv 計算点のグローバル id
-!    integer(kint) :: recv_global_id(:)
-!    integer(kint) :: i, n_recv_node, id, pos, my_rank
-!    integer(kint), allocatable :: ids(:), perm(:)
-!
-!    my_rank = monolis_mpi_get_local_my_rank(COM%comm)
-!
-!    n_recv_node = dlb%COM_node%recv_index(dlb%COM_node%recv_n_neib + 1)
-!
-!    call monolis_alloc_I_1d(ids, graph_new%n_vertex)
-!
-!    call monolis_alloc_I_1d(perm, graph_new%n_vertex)
-!
-!    call monolis_get_sequence_array_I(perm, graph_new%n_vertex, 1, 1)
-!
-!    ids = graph_new%vertex_id
-!
-!    call monolis_qsort_I_2d(ids, perm, 1, graph_new%n_vertex)
-!
-!    do i = 1, n_recv_node
-!      id = recv_global_id(i)
-!      call monolis_bsearch_I(ids, 1, graph_new%n_vertex, id, pos)
-!
-!      if(pos == -1)then
-!        dlb%COM_node%recv_item(i) = -1
-!      else
-!        dlb%COM_node%recv_item(i) = perm(pos)
-!      endif
-!    enddo
-!  end subroutine gedatsu_dlb_get_conn_graph_comm_table_modify
+
 end module mod_gedatsu_dlb_comm_conn
