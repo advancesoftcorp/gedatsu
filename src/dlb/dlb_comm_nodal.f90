@@ -34,7 +34,7 @@ contains
     !# update_dbの初期化
     allocate(update_db(comm_size))
 
-    call gedatsu_dlb_get_domain_id_org(graph, COM, domain_id_org)
+    call gedatsu_dlb_get_domain_id_org(graph%n_vertex, COM, domain_id_org)
 
     !### 内部節点の送信テーブルセクション
     !# 各領域への送信計算点の情報を取得
@@ -541,10 +541,10 @@ contains
 
   !> @ingroup group_dlb
   !> 元の領域番号の取得
-  subroutine gedatsu_dlb_get_domain_id_org(graph, COM, domain_id_org)
+  subroutine gedatsu_dlb_get_domain_id_org(n, COM, domain_id_org)
     implicit none
-    !> [in] graph 構造体
-    type(gedatsu_graph), intent(in) :: graph
+    !> [in] 配列長さ
+    integer(kint) :: n
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
     !> [out] 元の領域番号
@@ -552,7 +552,7 @@ contains
     integer(kint) :: my_rank
     real(kdouble) :: tcomm
 
-    call monolis_alloc_I_1d(domain_id_org, graph%n_vertex)
+    call monolis_alloc_I_1d(domain_id_org, n)
 
     my_rank = monolis_mpi_get_local_my_rank(COM%comm)
 
