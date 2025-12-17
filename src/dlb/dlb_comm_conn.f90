@@ -267,14 +267,14 @@ contains
 !      send_edge_item, recv_edge_item, n_send_edge, COM%comm)
     
     !# graph_tmp に受信データを格納
-!    graph_tmp%n_vertex = n_recv
-!    call monolis_alloc_I_1d(graph_tmp%vertex_id, n_recv)
-!    call monolis_alloc_I_1d(graph_tmp%index, n_recv + 1)
-!    call monolis_alloc_I_1d(graph_tmp%item, n_recv_edge)
+    graph_tmp%n_vertex = n_recv
+    call monolis_alloc_I_1d(graph_tmp%vertex_id, n_recv)
+    call monolis_alloc_I_1d(graph_tmp%index, n_recv + 1)
+    call monolis_alloc_I_1d(graph_tmp%item, n_recv_edge)
 
-!    graph_tmp%vertex_id = recv_conn_gid
-!    graph_tmp%index = recv_edge_index
-!    graph_tmp%item = recv_edge_item
+    graph_tmp%vertex_id = recv_conn_gid
+    graph_tmp%index = recv_edge_index
+    graph_tmp%item = recv_edge_item
 
     !# (3) graph_new に graph_tmp を足す（グローバル節点番号）
     graph_new%n_vertex = n_remain + n_recv
@@ -317,8 +317,50 @@ contains
     enddo
 
     !# (4) graph_new の item をグローバル節点番号からローカル節点番号に変換
-
+    call gedatsu_dlb_convert_conn_gid_to_lid(dlb_node, graph_new)
   end subroutine gedatsu_dlb_update_conn_graph_main
+
+  !> @ingroup group_dlb
+  !> 付随グラフのitem配列をグローバルIDからローカルIDに変換
+  subroutine gedatsu_dlb_convert_conn_gid_to_lid(dlb_node, graph)
+    implicit none
+    !> [in] dlb_node 構造体
+    type(gedatsu_dlb), intent(in) :: dlb_node
+    !> [inout] graph 構造体
+    type(gedatsu_graph), intent(inout) :: graph
+    integer(kint) :: i, j, jS, jE, gid, lid
+    integer(kint), allocatable :: sorted_gid(:)
+    integer(kint), allocatable :: perm(:)
+
+    !# 節点のグローバルIDをソートして検索用配列を作成
+    call monolis_alloc_I_1d(sorted_gid, dlb_node%new%n_vertex)
+    call monolis_alloc_I_1d(perm, dlb_node%new%n_vertex)
+    
+    sorted_gid = dlb_node%new%vertex_id
+    call monolis_get_sequence_array_I(perm, dlb_node%new%n_vertex, 1, 1)
+    call monolis_qsort_I_2d(sorted_gid, perm, 1, dlb_node%new%n_vertex)
+
+    !# 付随グラフの各エッジについてグローバルIDをローカルIDに変換
+    do i = 1, graph%n_vertex
+      jS = graph%index(i) + 1
+      jE = graph%index(i + 1)
+      
+      do j = jS, jE
+        gid = graph%item(j)
+        
+        !# バイナリサーチでグローバルIDに対応するローカルIDを検索
+        call monolis_bsearch_I(sorted_gid, 1, dlb_node%new%n_vertex, gid, lid)
+        
+        if(lid /= -1)then
+          graph%item(j) = perm(lid)
+        else
+          write(*,*) "ERROR: gedatsu_dlb_convert_conn_gid_to_lid"
+          write(*,*) "Global ID not found:", gid
+          stop
+        endif
+      enddo
+    enddo
+  end subroutine gedatsu_dlb_convert_conn_gid_to_lid
 
   !> @ingroup group_dlb
   !> TBA
