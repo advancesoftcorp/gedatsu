@@ -186,6 +186,8 @@ contains
     integer(kint), allocatable :: recv_edge_index(:)
     integer(kint), allocatable :: send_edge_item(:)
     integer(kint), allocatable :: recv_edge_item(:)
+    integer(kint), allocatable :: send_item_dummy(:)
+    integer(kint), allocatable :: recv_item_dummy(:)
 
     !# (1) perm 配列から、自領域に残る要素を graph_org からカウント
     n_remain = 0
@@ -203,15 +205,14 @@ contains
     !# (2) dlb_conn%COM_internal の通信テーブルで、要素を送信し、受信した要素情報を graph_tmp に格納（グローバル節点番号）
     !# 送信データの準備
     n_send = dlb_conn%COM_internal%send_index(dlb_conn%COM_internal%send_n_neib + 1)
-!    call monolis_alloc_I_1d(send_conn_gid, n_send)
-    
+    call monolis_alloc_I_1d(send_conn_gid, n_send)
+
     !# 送信する要素のグローバルIDを収集
-!ここ不要かも
-!    do i = 1, n_send
-!      in = dlb_conn%COM_internal%send_item(i)
-!      send_conn_gid(i) = graph_org%vertex_id(in)
-!    enddo
-    
+    do i = 1, n_send
+      in = dlb_conn%COM_internal%send_item(i)
+      send_conn_gid(i) = graph_org%vertex_id(in)
+    enddo
+
     !# 送信するエッジ情報の準備
     n_send_edge = 0
     do i = 1, n_send
@@ -240,31 +241,37 @@ contains
     n_recv = dlb_conn%COM_internal%recv_index(dlb_conn%COM_internal%recv_n_neib + 1)
     call monolis_alloc_I_1d(recv_conn_gid, n_recv)
     
-!    !# 要素のグローバルIDを受信
-!    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
-!      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
-!      dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
-!      dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
-!      send_conn_gid, recv_conn_gid, 1, COM%comm)
-!    
-!    !# エッジのindex配列を受信
-!    call monolis_alloc_I_1d(recv_edge_index, n_recv + 1)
-!    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
-!      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
-!      dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
-!      dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
-!      send_edge_index, recv_edge_index, n_send + 1, COM%comm)
+    !# ダミーの send_item と recv_item を作成（1から連番）
+    call monolis_alloc_I_1d(send_item_dummy, n_send)
+    call monolis_alloc_I_1d(recv_item_dummy, n_recv)
+    call monolis_get_sequence_array_I(send_item_dummy, n_send, 1, 1)
+    call monolis_get_sequence_array_I(recv_item_dummy, n_recv, 1, 1)
+        
+    !# 要素のグローバルIDを受信
+    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+      dlb_conn%COM_internal%send_index, send_item_dummy, &
+      dlb_conn%COM_internal%recv_index, recv_item_dummy, &
+      send_conn_gid, recv_conn_gid, 1, COM%comm)
+    
+    !# エッジの index 配列を受信
+    call monolis_alloc_I_1d(recv_edge_index, n_recv + 1)
+    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+      dlb_conn%COM_internal%send_index, send_item_dummy, &
+      dlb_conn%COM_internal%recv_index, recv_item_dummy, &
+      send_edge_index, recv_edge_index, n_send + 1, COM%comm)
     
     !# 受信するエッジの総数を計算
     n_recv_edge = recv_edge_index(n_recv + 1)
     
-    !# エッジのitem配列を受信
-!    call monolis_alloc_I_1d(recv_edge_item, n_recv_edge)
-!    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
-!      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
-!      dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
-!      dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
-!      send_edge_item, recv_edge_item, n_send_edge, COM%comm)
+    !# エッジの item 配列を受信
+    call monolis_alloc_I_1d(recv_edge_item, n_recv_edge)
+    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+      dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+      dlb_conn%COM_internal%send_index, send_item_dummy, &
+      dlb_conn%COM_internal%recv_index, recv_item_dummy, &
+      send_edge_item, recv_edge_item, n_send_edge, COM%comm)
     
     !# graph_tmp に受信データを格納
     graph_tmp%n_vertex = n_recv
