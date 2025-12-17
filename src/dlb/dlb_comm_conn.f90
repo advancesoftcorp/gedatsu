@@ -110,35 +110,35 @@ contains
     n_item = 0
     do i = 1, comm_size
       if(recv_n_list(i) /= 0)then
-        dlb%COM_internal%recv_n_neib = dlb%COM_internal%recv_n_neib + 1
+        dlb_conn%COM_internal%recv_n_neib = dlb_conn%COM_internal%recv_n_neib + 1
         n_item = n_item + recv_n_list(i)
       endif
     enddo
 
-    if(dlb%COM_internal%recv_n_neib == 0)then
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, 1)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, 2)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, 1)
+    if(dlb_conn%COM_internal%recv_n_neib == 0)then
+      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_neib_pe, 1)
+      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_index, 2)
+      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_item, 1)
     else
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, dlb%COM_internal%recv_n_neib)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, dlb%COM_internal%recv_n_neib + 1)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, n_item)
+      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_neib_pe, dlb_conn%COM_internal%recv_n_neib)
+      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_n_neib + 1)
+      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_item, n_item)
     endif
 
     in = 0
     do i = 1, comm_size
       if(recv_n_list(i) /= 0)then
         in = in + 1
-        dlb%COM_internal%recv_neib_pe(in) = i - 1
-        dlb%COM_internal%recv_index(in + 1) = dlb%COM_internal%recv_index(in) + recv_n_list(i)
+        dlb_conn%COM_internal%recv_neib_pe(in) = i - 1
+        dlb_conn%COM_internal%recv_index(in + 1) = dlb_conn%COM_internal%recv_index(in) + recv_n_list(i)
       endif
     enddo
 
-    in = maxval(dlb%perm)
-    call monolis_get_sequence_array_I(dlb%COM_internal%recv_item, n_item, in + 1, 1)
+    in = maxval(dlb_conn%perm)
+    call monolis_get_sequence_array_I(dlb_conn%COM_internal%recv_item, n_item, in + 1, 1)
 
-    dlb%new%n_internal_vertex = in + n_item
-    dlb%new%n_vertex = in + n_item
+    dlb_conn%new%n_internal_vertex = in + n_item
+    dlb_conn%new%n_vertex = in + n_item
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
 
   subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb(dlb, is_send, rank)
