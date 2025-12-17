@@ -34,18 +34,35 @@ contains
     implicit none
     !> [out] dlb 構造体
     type(gedatsu_dlb), intent(out) :: dlb
-!    dlb%n_vertex_old = 0
-!    dlb%n_vertex_new = 0
-!    call monolis_dealloc_I_1d(dlb%domain_id_old)
-!    call monolis_dealloc_I_1d(dlb%domain_id_new)
-!    call monolis_dealloc_I_1d(dlb%perm)
+
+    !# COM 構造体の初期化
+    call monolis_com_initialize(dlb%COM_internal)
+    call monolis_com_initialize(dlb%COM_overlap)
+
+    !# graph 構造体の初期化
+    call gedatsu_graph_initialize(dlb%old)
+    call gedatsu_graph_initialize(dlb%new)
+
+    !# perm 配列の初期化
+    call monolis_dealloc_I_1d(dlb%perm)
   end subroutine gedatsu_dlb_initialize
 
   !> @ingroup graph_init
-  !> dlb 構造体の初期化関数
+  !> dlb 構造体の終了関数
   subroutine gedatsu_dlb_finalize(dlb)
     implicit none
-    !> [out] dlb 構造体
-    type(gedatsu_dlb), intent(out) :: dlb
+    !> [inout] dlb 構造体
+    type(gedatsu_dlb), intent(inout) :: dlb
+
+    !# COM 構造体の終了処理
+    call monolis_com_finalize(dlb%COM_internal)
+    call monolis_com_finalize(dlb%COM_overlap)
+
+    !# graph 構造体の終了処理
+    call gedatsu_graph_finalize(dlb%old)
+    call gedatsu_graph_finalize(dlb%new)
+
+    !# perm 配列の解放
+    call monolis_dealloc_I_1d(dlb%perm)
   end subroutine gedatsu_dlb_finalize
 end module mod_gedatsu_dlb
