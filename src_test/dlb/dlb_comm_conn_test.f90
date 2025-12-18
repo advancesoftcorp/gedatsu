@@ -41,22 +41,21 @@ contains
 
     !# 送信する節点を設定
     is_send_nodal_vertex = 0
-    is_send_nodal_vertex(3) = 1
-    is_send_nodal_vertex(5) = 1
+    is_send_nodal_vertex(1) = 1
 
     !# 送信する要素の判定
     call gedatsu_dlb_get_n_move_connectivity(graph, is_send_nodal_vertex, &
       n_send_conn, is_send_conn)
 
     !# 確認（送信節点を含む要素が判定される）
-    if(n_send_conn == 0) stop "ERROR: n_send_conn should not be 0"
+    if(n_send_conn /= 2) stop "ERROR: n_send_conn should be 2"
+    if(is_send_conn(1) /= 1) stop "ERROR: is_send_conn should be 1"
+    if(is_send_conn(3) /= 1) stop "ERROR: is_send_conn should be 1"
 
     !# クリーンアップ
     call gedatsu_graph_finalize(graph)
     call monolis_dealloc_I_1d(is_send_nodal_vertex)
     call monolis_dealloc_I_1d(is_send_conn)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_get_n_move_connectivity_test
 
   !> DLBによる内部節点判定テスト
@@ -101,8 +100,6 @@ contains
     !# クリーンアップ
     call gedatsu_dlb_finalize(dlb)
     call monolis_dealloc_I_1d(is_send)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb_test
 
   !> グローバルIDからローカルIDへの変換テスト
@@ -123,7 +120,7 @@ contains
     dlb_node%new%n_vertex = n_vertex
     call monolis_alloc_I_1d(dlb_node%new%vertex_id, n_vertex)
     do i = 1, n_vertex
-      dlb_node%new%vertex_id(i) = i * 10  !# 10, 20, 30, ...
+      dlb_node%new%vertex_id(i) = i * 10
     enddo
 
     !# 要素グラフを作成
@@ -155,12 +152,13 @@ contains
     if(graph%item(1) /= 1) stop "ERROR: item(1) should be 1"
     if(graph%item(2) /= 2) stop "ERROR: item(2) should be 2"
     if(graph%item(3) /= 3) stop "ERROR: item(3) should be 3"
+    if(graph%item(4) /= 4) stop "ERROR: item(3) should be 3"
+    if(graph%item(5) /= 5) stop "ERROR: item(3) should be 3"
+    if(graph%item(6) /= 6) stop "ERROR: item(3) should be 3"
 
     !# クリーンアップ
     call gedatsu_dlb_finalize(dlb_node)
     call gedatsu_graph_finalize(graph)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_convert_conn_gid_to_lid_test
 
   !> すべてのテストを実行
@@ -174,10 +172,6 @@ contains
     call gedatsu_dlb_get_n_move_connectivity_test()
     call gedatsu_dlb_get_n_move_internal_vertex_by_dlb_test()
     call gedatsu_dlb_convert_conn_gid_to_lid_test()
-
-    write(*,"(a)")"========================================"
-    write(*,"(a)")"All DLB Comm Connectivity Tests Passed!"
-    write(*,"(a)")"========================================"
   end subroutine gedatsu_dlb_comm_conn_test_all
 
 end module mod_gedatsu_dlb_comm_conn_test
