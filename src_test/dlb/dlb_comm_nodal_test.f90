@@ -34,8 +34,6 @@ contains
     !# クリーンアップ
     call monolis_dealloc_I_1d(domain_id_org)
     call monolis_com_finalize(COM)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_get_domain_id_org_test
 
   !> 内部節点の移動判定テスト
@@ -79,6 +77,7 @@ contains
       write(*,*) "ERROR: n_move_vertex should be 2, got", n_move_vertex
       stop
     endif
+
     if(is_move(3) /= 1) stop "ERROR: is_move(3) should be 1"
     if(is_move(5) /= 1) stop "ERROR: is_move(5) should be 1"
 
@@ -86,8 +85,6 @@ contains
     call gedatsu_graph_finalize(graph)
     call monolis_dealloc_I_1d(domain_id_org)
     call monolis_dealloc_I_1d(is_move)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_get_n_move_internal_vertex_test
 
   !> オーバーラップ節点の移動判定テスト
@@ -135,15 +132,14 @@ contains
       domain_id_org, 0, 1)
 
     !# 確認（内部節点とその隣接節点が移動対象）
-    if(n_move_vertex == 0) stop "ERROR: n_move_vertex should not be 0"
-    if(is_move(3) /= 1) stop "ERROR: is_move(3) should be 1"
+    if(n_move_vertex /= 2) stop "ERROR: n_move_vertex should be 2"
+    if(is_move(6) /= 1) stop "ERROR: is_move(6) should be 1"
+    if(is_move(7) /= 1) stop "ERROR: is_move(7) should be 1"
 
     !# クリーンアップ
     call gedatsu_graph_finalize(graph)
     call monolis_dealloc_I_1d(domain_id_org)
     call monolis_dealloc_I_1d(is_move)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_get_n_move_overlap_vertex_test
 
   !> perm配列作成のテスト
@@ -185,19 +181,17 @@ contains
     !# 確認
     if(.not. allocated(dlb%perm)) stop "ERROR: perm not allocated"
     if(size(dlb%perm) /= n_vertex) stop "ERROR: perm size mismatch"
+    if(dlb%perm(1) /=  1) stop "ERROR: perm(1) should be  1"
+    if(dlb%perm(2) /=  2) stop "ERROR: perm(2) should be  2"
     if(dlb%perm(3) /= -1) stop "ERROR: perm(3) should be -1"
+    if(dlb%perm(4) /=  3) stop "ERROR: perm(4) should be  3"
     if(dlb%perm(5) /= -1) stop "ERROR: perm(5) should be -1"
-
-    !# 送信されない節点のpermは連番
-    if(dlb%perm(1) <= 0) stop "ERROR: perm(1) should be positive"
 
     !# クリーンアップ
     call gedatsu_dlb_finalize(dlb)
     call gedatsu_graph_finalize(graph)
     call monolis_com_finalize(COM)
     deallocate(update_db)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_create_perm_array_test
 
   !> すべてのテストを実行
@@ -212,10 +206,6 @@ contains
     call gedatsu_dlb_get_n_move_internal_vertex_test()
     call gedatsu_dlb_get_n_move_overlap_vertex_test()
     call gedatsu_dlb_create_perm_array_test()
-
-    write(*,"(a)")"========================================"
-    write(*,"(a)")"All DLB Comm Nodal Tests Passed!"
-    write(*,"(a)")"========================================"
   end subroutine gedatsu_dlb_comm_nodal_test_all
 
 end module mod_gedatsu_dlb_comm_nodal_test

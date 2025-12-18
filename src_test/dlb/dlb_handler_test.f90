@@ -23,8 +23,6 @@ contains
 
     !# 終了処理
     call gedatsu_dlb_finalize(dlb)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_initialize_finalize_test
 
   !> DLB分析のテスト（簡易版）
@@ -87,8 +85,6 @@ contains
     call gedatsu_dlb_finalize(dlb)
     call gedatsu_graph_finalize(graph)
     call monolis_com_finalize(COM)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_analysis_test
 
   !> DLBによる新しい頂点数の取得テスト
@@ -114,8 +110,6 @@ contains
     if(n_internal /= 15) stop "ERROR: n_internal should be 15"
 
     call gedatsu_dlb_finalize(dlb)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_get_new_vertex_test
 
   !> 1次元整数配列の更新テスト
@@ -165,8 +159,6 @@ contains
     enddo
 
     call gedatsu_dlb_finalize(dlb)
-
-    write(*,"(a)")"  OK"
   end subroutine gedatsu_dlb_update_I_1d_test
 
   !> すべてのテストを実行
@@ -180,11 +172,6 @@ contains
     call gedatsu_dlb_initialize_finalize_test()
     call gedatsu_dlb_get_new_vertex_test()
     call gedatsu_dlb_update_I_1d_test()
-    !call gedatsu_dlb_analysis_test()  !# MPIが必要なので一時的にコメントアウト
-
-    write(*,"(a)")"========================================"
-    write(*,"(a)")"All DLB Handler Tests Passed!"
-    write(*,"(a)")"========================================"
   end subroutine gedatsu_dlb_handler_test_all
 
 end module mod_gedatsu_dlb_handler_test
