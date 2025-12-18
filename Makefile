@@ -60,7 +60,7 @@ ifdef FLAGS
 
 	ifeq ($(findstring SUBMODULE, $(DFLAGS)), SUBMODULE)
 		INCLUDE_2 = -I ../monolis_utils/include -I ../../include
-		USE_LIB = -L./lib -lgedatsu -L../monolis_utils/lib -lmonolis_utils -L../../lib -lmetis
+		USE_LIB = -L./lib -lgedatsu -L../monolis_utils/lib -lmonolis_utils -L../../lib -lparmetis -lmetis
 	endif
 endif
 
