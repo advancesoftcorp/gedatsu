@@ -36,6 +36,53 @@ contains
   end subroutine gedatsu_convert_simple_mesh_to_nodal_graph
 
   !> @ingroup graph_conv
+  !> コネクティビティグラフから単一メッシュ形式に変換
+  subroutine gedatsu_convert_connectivity_graph_to_simple_mesh(n_vertex, index, item, n_node, n_elem, n_base, elem)
+    implicit none
+    !> [in] コネクティビティグラフの頂点数（要素数）
+    integer(kint), intent(in) :: n_vertex
+    !> [in] コネクティビティグラフの index 配列
+    integer(kint), intent(in) :: index(:)
+    !> [in] コネクティビティグラフの item 配列
+    integer(kint), intent(in) :: item(:)
+    !> [out] 節点数
+    integer(kint), intent(out) :: n_node
+    !> [out] 要素数
+    integer(kint), intent(out) :: n_elem
+    !> [out] 要素を構成する形状関数の数
+    integer(kint), intent(out) :: n_base
+    !> [out] 要素コネクティビティ
+    integer(kint), allocatable, intent(out) :: elem(:,:)
+    integer(kint) :: i, j, jS, jE, n_node_per_elem
+
+    n_elem = n_vertex
+    n_node = maxval(item)
+    n_base = index(2) - index(1)
+
+    call monolis_alloc_I_2d(elem, n_base, n_elem)
+
+    !# コネクティビティグラフから要素コネクティビティに変換
+    do i = 1, n_elem
+      jS = index(i) + 1
+      jE = index(i + 1)
+      n_node_per_elem = jE - jS + 1
+
+      !# 要素を構成する節点数が一致しない場合はエラー
+      if(n_node_per_elem /= n_base)then
+        write(*,*) "ERROR: gedatsu_convert_connectivity_graph_to_simple_mesh"
+        write(*,*) "  Inconsistent number of nodes per element"
+        write(*,*) "  Element:", i, "has", n_node_per_elem, "nodes"
+        write(*,*) "  Expected:", n_base, "nodes"
+        stop
+      endif
+
+      do j = 1, n_base
+        elem(j, i) = item(jS + j - 1)
+      enddo
+    enddo
+  end subroutine gedatsu_convert_connectivity_graph_to_simple_mesh
+
+  !> @ingroup graph_conv
   !> 単一メッシュ形式からコネクティビティグラフ形式に変換
   subroutine gedatsu_convert_simple_mesh_to_connectivity_graph(n_elem, n_base, elem, index, item)
     implicit none

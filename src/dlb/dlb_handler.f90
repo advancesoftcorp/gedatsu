@@ -11,12 +11,12 @@ contains
 
   !> @ingroup group_dlb
   !> 動的負荷分散のための事前分析
-  subroutine gedatsu_dlb_analysis_with_weight(dlb, graph, node_wgt, edge_wgt, COM)
+  subroutine gedatsu_dlb_analysis_with_weight(dlb, graph_node, node_wgt, edge_wgt, COM)
     implicit none
     !> [out] dlb 構造体
     type(gedatsu_dlb), intent(out) :: dlb
     !> [in,out] graph 構造体
-    type(gedatsu_graph), intent(inout) :: graph
+    type(gedatsu_graph), intent(inout) :: graph_node
     !> [in] ノード重み
     integer(kint), allocatable, intent(in) :: node_wgt(:,:)
     !> [in] エッジ重み
@@ -24,45 +24,45 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
-    dlb%old%n_vertex = graph%n_vertex
+    dlb%old%n_vertex = graph_node%n_vertex
 
-    call monolis_com_get_n_internal_vertex(COM, graph%n_internal_vertex)
+    call monolis_com_get_n_internal_vertex(COM, graph_node%n_internal_vertex)
 
-    call gedatsu_graph_repartition_with_weight(graph, COM, node_wgt, edge_wgt)
+    call gedatsu_graph_repartition_with_weight(graph_node, COM, node_wgt, edge_wgt)
 
-    call monolis_alloc_I_1d(dlb%old%vertex_domain_id, graph%n_vertex)
+    call monolis_alloc_I_1d(dlb%old%vertex_domain_id, graph_node%n_vertex)
 
-    dlb%old%vertex_domain_id = graph%vertex_domain_id
+    dlb%old%vertex_domain_id = graph_node%vertex_domain_id
   end subroutine gedatsu_dlb_analysis_with_weight
 
   !> @ingroup group_dlb
   !> 負荷分散：ノードグラフ情報のマネジメント構造体の確保
-  subroutine gedatsu_dlb_construct_nodal_graph_manager(dlb, graph, COM)
+  subroutine gedatsu_dlb_construct_nodal_graph_manager(dlb, graph_node, COM)
     implicit none
     !> [in] dlb 構造体
     type(gedatsu_dlb) :: dlb
     !> [in,out] graph 構造体
-    type(gedatsu_graph), intent(in) :: graph
+    type(gedatsu_graph), intent(in) :: graph_node
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
-    call gedatsu_dlb_get_nodal_graph_comm_table(dlb, graph, COM)
+    call gedatsu_dlb_get_nodal_graph_comm_table(dlb, graph_node, COM)
   end subroutine gedatsu_dlb_construct_nodal_graph_manager
 
   !> @ingroup group_dlb
   !> 負荷分散：付随グラフ情報のマネジメント構造体の確保
-  subroutine gedatsu_dlb_construct_connectivity_graph_manager(dlb_node, dlb_conn, graph, COM)
+  subroutine gedatsu_dlb_construct_connectivity_graph_manager(dlb_node, dlb_conn, graph_conn, COM)
     implicit none
     !> [in] dlb 構造体
     type(gedatsu_dlb), intent(in) :: dlb_node
     !> [in] dlb 構造体
     type(gedatsu_dlb) :: dlb_conn
     !> [in] graph 構造体
-    type(gedatsu_graph), intent(in) :: graph
+    type(gedatsu_graph), intent(in) :: graph_conn
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
-    call gedatsu_dlb_get_conn_graph_comm_table(dlb_node, dlb_conn, graph, COM)
+    call gedatsu_dlb_get_conn_graph_comm_table(dlb_node, dlb_conn, graph_conn, COM)
   end subroutine gedatsu_dlb_construct_connectivity_graph_manager
 
   !> @ingroup group_dlb
