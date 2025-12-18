@@ -103,6 +103,10 @@ contains
       enddo
     enddo
 
+    call monolis_alloc_I_1d(dlb_conn%old%vertex_id, dlb_conn%old%n_vertex)
+
+    dlb_conn%old%vertex_id = graph%vertex_id
+
     !# 送信側の並べ替え用の配列を作成
     call gedatsu_dlb_create_perm_array(dlb_conn, graph, update_db, COM)
 
@@ -139,6 +143,8 @@ contains
 
     dlb_conn%new%n_internal_vertex = in + n_item
     dlb_conn%new%n_vertex = in + n_item
+
+    call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
 
   subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb(dlb, is_send, rank)

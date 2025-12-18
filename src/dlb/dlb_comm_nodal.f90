@@ -210,7 +210,10 @@ contains
 
     dlb%new%n_vertex = dlb%new%n_internal_vertex + n_overlap_vertex
 
+    call monolis_alloc_I_1d(dlb%old%vertex_id, dlb%old%n_vertex)
     call monolis_alloc_I_1d(dlb%new%vertex_id, dlb%new%n_vertex)
+
+    dlb%old%vertex_id = graph%vertex_id
 
     in = 0
     do i = 1, dlb%old%n_vertex

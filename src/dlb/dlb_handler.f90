@@ -28,6 +28,8 @@ contains
 
     call monolis_com_get_n_internal_vertex(COM, graph_node%n_internal_vertex)
 
+    if(monolis_mpi_get_local_comm_size(COM%comm) == 1) graph_node%n_internal_vertex = graph_node%n_vertex
+
     call gedatsu_graph_repartition_with_weight(graph_node, COM, node_wgt, edge_wgt)
 
     call monolis_alloc_I_1d(dlb%old%vertex_domain_id, graph_node%n_vertex)
@@ -58,9 +60,11 @@ contains
     !> [in] dlb 構造体
     type(gedatsu_dlb) :: dlb_conn
     !> [in] graph 構造体
-    type(gedatsu_graph), intent(in) :: graph_conn
+    type(gedatsu_graph) :: graph_conn
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
+
+    if(monolis_mpi_get_local_comm_size(COM%comm) == 1) graph_conn%n_internal_vertex = graph_conn%n_vertex
 
     call gedatsu_dlb_get_conn_graph_comm_table(dlb_node, dlb_conn, graph_conn, COM)
   end subroutine gedatsu_dlb_construct_connectivity_graph_manager
