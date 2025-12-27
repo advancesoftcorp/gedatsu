@@ -15,5 +15,12 @@ cd submodule/METIS
 make config prefix=$BASE_DIR
 #make config i64=1 prefix=$BASE_DIR
 make install
-#cd ../..
+cd ../..
+
+#> parmetis
+cd submodule/ParMETIS
+make config prefix=$BASE_DIR
+#make config i64=1 prefix=$BASE_DIR
+make install
+cd ../..
 

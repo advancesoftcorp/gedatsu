@@ -7,4 +7,4 @@
 	url = https://github.com/nqomorita/METIS.git
 [submodule "submodule/ParMETIS"]
 	path = submodule/ParMETIS
-	url = git@github.com:nqomorita/ParMETIS.git
+	url = https://github.com/nqomorita/ParMETIS.git
