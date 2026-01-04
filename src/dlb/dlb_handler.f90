@@ -64,7 +64,9 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
-    if(monolis_mpi_get_local_comm_size(COM%comm) == 1) graph_conn%n_internal_vertex = graph_conn%n_vertex
+    if(monolis_mpi_get_local_comm_size(COM%comm) == 1)then
+      graph_conn%n_internal_vertex = graph_conn%n_vertex
+    endif
 
     call gedatsu_dlb_get_conn_graph_comm_table(dlb_node, dlb_conn, graph_conn, COM)
   end subroutine gedatsu_dlb_construct_connectivity_graph_manager

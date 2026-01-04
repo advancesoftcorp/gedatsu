@@ -23,16 +23,23 @@ contains
     type(monolis_COM), intent(in) :: COM
     type(gedatsu_update_db), allocatable :: update_db(:)
     integer(kint) :: i, j, in, n_item, comm_size, my_rank
+    !integer(kint) :: n_node
     integer(kint), allocatable :: is_send_nodal_vertex(:)
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
+    !logical, allocatable :: internal_list(:)
 
     !# 送信計算点の情報取得
     my_rank = monolis_mpi_get_local_my_rank(COM%comm)
     comm_size = monolis_mpi_get_local_comm_size(COM%comm)
 
     allocate(update_db(comm_size))
+
+    !n_node = maxval(graph%item)
+    !call monolis_alloc_L_1d(internal_list, n_node)
+    !call monolis_get_bool_list_of_internal_connetivity( &
+    !  COM, n_node, graph%n_vertex, graph%index, graph%item, internal_list)
 
     call gedatsu_dlb_get_domain_id_org(dlb_node%old%n_vertex, COM, domain_id_org)
 
@@ -60,6 +67,9 @@ contains
 
     recv_n_list = send_n_list
     call monolis_alltoall_I1(comm_size, recv_n_list, COM%comm)
+
+write(*,*)"send_n_list", send_n_list
+write(*,*)"recv_n_list", recv_n_list
 
     !# COM_internal構造体の初期化
     call monolis_com_finalize(dlb_conn%COM_internal)
@@ -108,7 +118,7 @@ contains
     dlb_conn%old%vertex_id = graph%vertex_id
 
     !# 送信側の並べ替え用の配列を作成
-    call gedatsu_dlb_create_perm_array(dlb_conn, graph, update_db, COM)
+    call gedatsu_dlb_create_perm_array_conn(dlb_conn, graph, update_db, COM)
 
     !# recv table の作成(内部要素のみ)
     n_item = 0
@@ -146,6 +156,56 @@ contains
 
     call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
+
+  !> @ingroup group_dlb
+  !> データ送信で自領域からなくなった成分を詰めるための並べ替え配列の作成
+  subroutine gedatsu_dlb_create_perm_array_conn(dlb, graph, update_db, COM)
+    implicit none
+    !> [inout] dlb 構造体
+    type(gedatsu_dlb), intent(inout) :: dlb
+    !> [in] graph 構造体
+    type(gedatsu_graph), intent(in) :: graph
+    !> [in] データベース 構造体
+    type(gedatsu_update_db), intent(in) :: update_db(:)
+    !> [in] COM 構造体
+    type(monolis_COM), intent(in) :: COM
+    integer(kint) :: i, j, in_internal, comm_size
+    integer(kint), allocatable :: is_send(:)
+
+    comm_size = monolis_mpi_get_local_comm_size(COM%comm)
+
+    !# 送信する全ての計算点を判定
+    call monolis_alloc_I_1d(is_send, graph%n_vertex)
+
+    do i = 1, comm_size
+      if(update_db(i)%n_send_node == 0) cycle
+      do j = 1, graph%n_vertex
+        if(update_db(i)%is_send_node(j) == 1)then
+          is_send(j) = 1
+        endif
+      enddo
+    enddo
+
+    !# perm 配列の作成: 内部節点を先に、オーバーラップ節点を後に配置
+    call monolis_alloc_I_1d(dlb%perm, graph%n_vertex)
+    dlb%perm = -1
+
+write(*,*)"is_send conn", is_send
+
+    in_internal = 0
+
+    !# 残る内部節点の番号を付与
+    do i = 1, graph%n_vertex
+      if(is_send(i) == 0)then
+        in_internal = in_internal + 1
+        dlb%perm(i) = in_internal
+      endif
+    enddo
+
+write(*,*)"graph%n_internal_vertex conn", graph%n_internal_vertex
+write(*,*)"in_internal conn", in_internal
+write(*,*)"dlb%perm conn", dlb%perm
+  end subroutine gedatsu_dlb_create_perm_array_conn
 
   subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb(dlb, is_send, rank)
     implicit none
@@ -203,6 +263,9 @@ contains
       if(dlb_conn%perm(i) /= -1) n_remain = n_remain + 1
     enddo
     
+write(*,*)"n_remain", n_remain
+write(*,*)dlb_conn%perm
+
     n_total_edge = 0
     do i = 1, graph_org%n_vertex
       if(dlb_conn%perm(i) /= -1)then
@@ -308,7 +371,10 @@ contains
     !# (3) graph_new に graph_tmp を足す（グローバル節点番号）
     graph_new%n_vertex = n_remain + n_recv
     n_total_edge = n_total_edge + n_recv_edge
-    
+
+write(*,*)"graph_new%n_vertex", graph_new%n_vertex, n_remain, n_recv
+write(*,*)"n_total_edge", n_total_edge, n_recv_edge
+
     call monolis_alloc_I_1d(graph_new%vertex_id, graph_new%n_vertex)
     call monolis_alloc_I_1d(graph_new%index, graph_new%n_vertex + 1)
     call monolis_alloc_I_1d(graph_new%item, n_total_edge)
@@ -344,6 +410,9 @@ contains
       enddo
       graph_new%index(in + 1) = jn
     enddo
+
+write(*,*)"graph_new%index", graph_new%index
+write(*,*)"graph_new%item", graph_new%item
 
     !# (4) graph_new の item をグローバル節点番号からローカル節点番号に変換
     call gedatsu_dlb_convert_conn_gid_to_lid(dlb_node, graph_new)
