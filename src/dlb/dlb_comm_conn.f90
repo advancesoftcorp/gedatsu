@@ -68,8 +68,8 @@ contains
     recv_n_list = send_n_list
     call monolis_alltoall_I1(comm_size, recv_n_list, COM%comm)
 
-write(*,*)"send_n_list", send_n_list
-write(*,*)"recv_n_list", recv_n_list
+!write(*,*)"send_n_list", send_n_list
+!write(*,*)"recv_n_list", recv_n_list
 
     !# COM_internal構造体の初期化
     call monolis_com_finalize(dlb_conn%COM_internal)
@@ -190,7 +190,7 @@ write(*,*)"recv_n_list", recv_n_list
     call monolis_alloc_I_1d(dlb%perm, graph%n_vertex)
     dlb%perm = -1
 
-write(*,*)"is_send conn", is_send
+!write(*,*)"is_send conn", is_send
 
     in_internal = 0
 
@@ -202,9 +202,9 @@ write(*,*)"is_send conn", is_send
       endif
     enddo
 
-write(*,*)"graph%n_internal_vertex conn", graph%n_internal_vertex
-write(*,*)"in_internal conn", in_internal
-write(*,*)"dlb%perm conn", dlb%perm
+!write(*,*)"graph%n_internal_vertex conn", graph%n_internal_vertex
+!write(*,*)"in_internal conn", in_internal
+!write(*,*)"dlb%perm conn", dlb%perm
   end subroutine gedatsu_dlb_create_perm_array_conn
 
   subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb(dlb, is_send, rank)
@@ -244,7 +244,7 @@ write(*,*)"dlb%perm conn", dlb%perm
     type(gedatsu_graph) :: graph_tmp
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
-    integer(kint) :: i, j, jS, jE, in, jn, n_remain, n_recv, n_send
+    integer(kint) :: i, j, jS, jE, in, jn, lid, n_remain, n_recv, n_send
     integer(kint) :: n_send_edge, n_recv_edge, n_total_edge
     integer(kint), allocatable :: send_conn_gid(:)
     integer(kint), allocatable :: recv_conn_gid(:)
@@ -263,8 +263,8 @@ write(*,*)"dlb%perm conn", dlb%perm
       if(dlb_conn%perm(i) /= -1) n_remain = n_remain + 1
     enddo
     
-write(*,*)"n_remain", n_remain
-write(*,*)dlb_conn%perm
+!write(*,*)"n_remain", n_remain
+!write(*,*)dlb_conn%perm
 
     n_total_edge = 0
     do i = 1, graph_org%n_vertex
@@ -303,7 +303,8 @@ write(*,*)dlb_conn%perm
       
       do j = jS, jE
         jn = jn + 1
-        send_edge_item(jn) = graph_org%item(j)
+        lid = graph_org%item(j)
+        send_edge_item(jn) = dlb_node%gid(lid)
       enddo
       send_edge_index(i + 1) = jn
     enddo
@@ -372,8 +373,8 @@ write(*,*)dlb_conn%perm
     graph_new%n_vertex = n_remain + n_recv
     n_total_edge = n_total_edge + n_recv_edge
 
-write(*,*)"graph_new%n_vertex", graph_new%n_vertex, n_remain, n_recv
-write(*,*)"n_total_edge", n_total_edge, n_recv_edge
+!write(*,*)"graph_new%n_vertex", graph_new%n_vertex, n_remain, n_recv
+!write(*,*)"n_total_edge", n_total_edge, n_recv_edge
 
     call monolis_alloc_I_1d(graph_new%vertex_id, graph_new%n_vertex)
     call monolis_alloc_I_1d(graph_new%index, graph_new%n_vertex + 1)
@@ -392,7 +393,8 @@ write(*,*)"n_total_edge", n_total_edge, n_recv_edge
       jE = graph_org%index(i + 1)
       do j = jS, jE
         jn = jn + 1
-        graph_new%item(jn) = graph_org%item(j)
+        lid = graph_org%item(j)
+        graph_new%item(jn) = dlb_node%gid(lid)
       enddo
       graph_new%index(in + 1) = jn
     enddo
@@ -411,8 +413,8 @@ write(*,*)"n_total_edge", n_total_edge, n_recv_edge
       graph_new%index(in + 1) = jn
     enddo
 
-write(*,*)"graph_new%index", graph_new%index
-write(*,*)"graph_new%item", graph_new%item
+!write(*,*)"graph_new%index", graph_new%index
+!write(*,*)"graph_new%item", graph_new%item
 
     !# (4) graph_new の item をグローバル節点番号からローカル節点番号に変換
     call gedatsu_dlb_convert_conn_gid_to_lid(dlb_node, graph_new)
@@ -433,10 +435,16 @@ write(*,*)"graph_new%item", graph_new%item
     !# 節点のグローバルIDをソートして検索用配列を作成
     call monolis_alloc_I_1d(sorted_gid, dlb_node%new%n_vertex)
     call monolis_alloc_I_1d(perm, dlb_node%new%n_vertex)
-    
+
+!write(*,*)"dlb_node%new%vertex_id", dlb_node%new%vertex_id
+
     sorted_gid = dlb_node%new%vertex_id
     call monolis_get_sequence_array_I(perm, dlb_node%new%n_vertex, 1, 1)
     call monolis_qsort_I_2d(sorted_gid, perm, 1, dlb_node%new%n_vertex)
+
+!write(*,*)"graph%item", graph%item
+!write(*,*)"sorted_gid", sorted_gid
+!write(*,*)"perm", perm
 
     !# 付随グラフの各エッジについてグローバルIDをローカルIDに変換
     do i = 1, graph%n_vertex

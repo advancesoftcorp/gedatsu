@@ -16,6 +16,8 @@ module mod_gedatsu_dlb
     type(gedatsu_graph) :: new
     !> 更新前後の計算点の対応関係
     integer(kint), allocatable :: perm(:)
+    !> グローバル計算点 id（conn が使用）
+    integer(kint), allocatable :: gid(:)
   end type gedatsu_dlb
 
   !> dlb データベース構造体

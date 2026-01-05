@@ -65,10 +65,10 @@ contains
     recv_n_list = send_n_list
     call monolis_alltoall_I1(comm_size, recv_n_list, COM%comm)
 
-write(*,*)"send_n_list"
-write(*,*)send_n_list
-write(*,*)"recv_n_list"
-write(*,*)recv_n_list
+!write(*,*)"send_n_list"
+!write(*,*)send_n_list
+!write(*,*)"recv_n_list"
+!write(*,*)recv_n_list
 
     !# COM_internal構造体の初期化
     call monolis_com_finalize(dlb%COM_internal)
@@ -115,8 +115,8 @@ write(*,*)recv_n_list
     !# 並べ替え用の配列を作成
     call gedatsu_dlb_create_perm_array(dlb, graph, update_db, COM)
 
-write(*,*)"perm"
-write(*,*)dlb%perm
+!write(*,*)"perm"
+!write(*,*)dlb%perm
 
     !# recv table の作成(内部節点のみ)
     n_item = 0
@@ -151,8 +151,8 @@ write(*,*)dlb%perm
 
     dlb%new%n_internal_vertex = in + n_item
 
-write(*,*)"dlb%new%n_internal_vertex"
-write(*,*)dlb%new%n_internal_vertex
+!write(*,*)"dlb%new%n_internal_vertex"
+!write(*,*)dlb%new%n_internal_vertex
 
     !### オーバーラップ節点の個数確認セクション
     do i = 1, comm_size
@@ -177,10 +177,10 @@ write(*,*)dlb%new%n_internal_vertex
     recv_n_list = send_n_list
     call monolis_alltoall_I1(comm_size, recv_n_list, COM%comm)
 
-write(*,*)"send_n_list OVL"
-write(*,*)send_n_list
-write(*,*)"recv_n_list OVL"
-write(*,*)recv_n_list
+!write(*,*)"send_n_list OVL"
+!write(*,*)send_n_list
+!write(*,*)"recv_n_list OVL"
+!write(*,*)recv_n_list
 
     !# 自領域の送信オーバーラップ節点数の合計
     n_send_overlap = sum(send_n_list)
@@ -230,9 +230,8 @@ write(*,*)recv_n_list
     call monolis_alloc_L_1d(is_stay, dlb%old%n_vertex)
     call gedatsu_dlb_get_n_stay_overlap_vertex(graph, n_stay_vertex, is_stay, my_rank)
 
-write(*,*)"n_stay_vertex", n_stay_vertex
-write(*,*)is_stay
-
+!write(*,*)"n_stay_vertex", n_stay_vertex
+!write(*,*)is_stay
 ! このタイミングで dlb%perm をアップデートしておくとよい
 
     !# グラフをマージ
@@ -255,7 +254,7 @@ write(*,*)is_stay
     !do i = 1, n_stay_vertex
       if(is_stay(i))then
         in = in + 1
-        dlb%new%vertex_id(in) = i
+        dlb%new%vertex_id(in) = dlb%old%vertex_id(i)
       endif
     enddo
 
@@ -355,8 +354,8 @@ write(*,*)is_stay
       endif
     enddo
 
-write(*,*)"is_internal", graph%n_vertex
-write(*,*)is_internal
+!write(*,*)"is_internal", graph%n_vertex
+!write(*,*)is_internal
 
     !# オーバーラップ節点として送信する計算点を判定(ワンホップ隣接)
     do i = 1, graph%n_vertex
@@ -372,8 +371,8 @@ write(*,*)is_internal
       enddo
     enddo
 
-write(*,*)"is_move"
-write(*,*)is_move
+!write(*,*)"is_move"
+!write(*,*)is_move
 
     n_move_vertex = 0
     do i = 1, graph%n_vertex
@@ -449,8 +448,6 @@ write(*,*)is_move
     call monolis_alloc_I_1d(dlb%perm, graph%n_vertex)
     dlb%perm = -1
 
-write(*,*)"is_send", is_send
-
     in_internal = 0
 
     !# 残る内部節点の番号を付与
@@ -460,10 +457,6 @@ write(*,*)"is_send", is_send
         dlb%perm(i) = in_internal
       endif
     enddo
-
-write(*,*)"graph%n_internal_vertex", graph%n_internal_vertex
-write(*,*)"in_internal", in_internal
-write(*,*)"dlb%perm", dlb%perm
   end subroutine gedatsu_dlb_create_perm_array
 end module mod_gedatsu_dlb_comm_nodal
 

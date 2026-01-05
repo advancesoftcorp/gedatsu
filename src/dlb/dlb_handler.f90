@@ -48,6 +48,9 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
 
+    call monolis_alloc_I_1d(dlb%gid, graph_node%n_vertex)
+    dlb%gid = graph_node%vertex_id
+
     call gedatsu_dlb_get_nodal_graph_comm_table(dlb, graph_node, COM)
   end subroutine gedatsu_dlb_construct_nodal_graph_manager
 
