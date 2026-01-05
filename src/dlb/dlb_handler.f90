@@ -96,6 +96,19 @@ contains
     n_internal_vertex = dlb%new%n_internal_vertex
   end subroutine gedatsu_dlb_get_new_n_internal_vertex
 
+  !> @ingroup group_dlb
+  !> 負荷分散：ノードグラフ情報の通信テーブル更新
+  subroutine gedatsu_dlb_update_communicator(dlb, COM)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb
+    !> [in] COM 構造体
+    type(monolis_COM) :: COM
+
+    call monolis_com_finalize(COM)
+    call monolis_com_copy(dlb%COM_overlap, COM)
+  end subroutine gedatsu_dlb_update_communicator
+
 !  !> @ingroup group_dlb
 !  !> 負荷分散：ノードグラフ情報のアップデート（配列のメモリ再確保）
 !  subroutine gedatsu_dlb_update_nodal_graph(dlb, graph_org, graph_new, COM)
