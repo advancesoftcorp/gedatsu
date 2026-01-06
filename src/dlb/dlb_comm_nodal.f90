@@ -48,7 +48,7 @@ contains
       endif
     enddo
 
-write(*,*)"n_internal_1", n_internal_1
+!write(*,*)"n_internal_1", n_internal_1
 
     !# 条件 (2) による送受信内部節点の判定
     !## 各領域への送信計算点の情報を取得
@@ -159,7 +159,7 @@ write(*,*)"n_internal_1", n_internal_1
 
     dlb%new%n_internal_vertex = n_internal_1 + n_internal_2
 
-write(*,*)"n_internal_2", n_internal_2
+!write(*,*)"n_internal_2", n_internal_2
 
 !write(*,*)"dlb%COM_internal%recv_item"
 !write(*,*)dlb%COM_internal%recv_item
@@ -170,7 +170,7 @@ write(*,*)"n_internal_2", n_internal_2
     !# 条件 (3) によるオーバーラップ節点の判定
     call gedatsu_dlb_get_stay_overlap_vertex(graph, n_external_3, is_stay, my_rank)
 
-write(*,*)"n_external_3", n_external_3
+!write(*,*)"n_external_3", n_external_3
 
     !# 条件 (4) によるオーバーラップ節点の判定
     !# グローバル ID を通信して標準通信テーブルを構築
@@ -205,7 +205,7 @@ write(*,*)"n_external_3", n_external_3
     !# 自領域の送信オーバーラップ節点数の合計
     n_send = sum(send_n_list)
 
-write(*,*)"n_send", n_send
+!write(*,*)"n_send", n_send
 !write(*,*)n_item
 
     !# 送信するオーバーラップ節点のグローバルIDを収集
@@ -228,7 +228,7 @@ write(*,*)"n_send", n_send
     endif
 
     n_item = sum(recv_n_list)
-write(*,*)"n_recv", n_item
+!write(*,*)"n_recv", n_item
 
     call monolis_alloc_I_1d(all_overlap_gid, n_item)
     call monolis_alloc_I_1d(send_displs, comm_size)
@@ -251,7 +251,7 @@ write(*,*)"n_recv", n_item
     call monolis_qsort_I_1d(all_overlap_gid, 1, n_item)
     call monolis_get_uniq_array_I(all_overlap_gid, n_item, n_external_4)
 
-write(*,*)"n_external_4", n_external_4
+!write(*,*)"n_external_4", n_external_4
 !write(*,*)"all_overlap_gid", all_overlap_gid
 
     !# グラフをマージ
@@ -282,6 +282,7 @@ write(*,*)"n_external_4", n_external_4
        & dlb%old%vertex_id, dlb%new%vertex_id, 1, dlb%COM_internal%comm)
 
     !# 条件 (3)
+    in = dlb%new%n_internal_vertex
     do i = 1, dlb%old%n_vertex
       if(is_stay(i))then
         in = in + 1
