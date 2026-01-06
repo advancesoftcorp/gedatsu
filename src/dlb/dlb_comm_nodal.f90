@@ -26,7 +26,8 @@ contains
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
-    integer(kint), allocatable :: send_gid(:), displs(:), all_overlap_gid(:)
+    integer(kint), allocatable :: send_gid(:), all_overlap_gid(:)
+    integer(kint), allocatable :: send_displs(:), recv_displs(:)
     logical, allocatable :: is_stay(:)
 
     !# MPI情報の取得
@@ -204,6 +205,7 @@ write(*,*)"n_external_3", n_external_3
     !# 自領域の送信オーバーラップ節点数の合計
     n_send = sum(send_n_list)
 
+write(*,*)"n_send", n_send
 !write(*,*)n_item
 
     !# 送信するオーバーラップ節点のグローバルIDを収集
@@ -226,24 +228,31 @@ write(*,*)"n_external_3", n_external_3
     endif
 
     n_item = sum(recv_n_list)
+write(*,*)"n_recv", n_item
 
     call monolis_alloc_I_1d(all_overlap_gid, n_item)
-    call monolis_alloc_I_1d(displs, comm_size)
+    call monolis_alloc_I_1d(send_displs, comm_size)
+    call monolis_alloc_I_1d(recv_displs, comm_size)
 
-    displs(1) = 0
+    send_displs(1) = 0
     do i = 2, comm_size
-      displs(i) = displs(i-1) + recv_n_list(i-1)
+      send_displs(i) = send_displs(i-1) + send_n_list(i-1)
     enddo
 
-write(*,*)"monolis_allgather_V_I"
-    call monolis_allgather_V_I(n_send, send_gid, &
-      recv_n_list, displs, all_overlap_gid, COM%comm)
+    recv_displs(1) = 0
+    do i = 2, comm_size
+      recv_displs(i) = recv_displs(i-1) + recv_n_list(i-1)
+    enddo
+
+    call monolis_alltoall_V_I(send_gid, send_n_list, send_displs, &
+      all_overlap_gid, recv_n_list, recv_displs, COM%comm)
 
     !# ソートして重複を除去
     call monolis_qsort_I_1d(all_overlap_gid, 1, n_item)
     call monolis_get_uniq_array_I(all_overlap_gid, n_item, n_external_4)
 
 write(*,*)"n_external_4", n_external_4
+!write(*,*)"all_overlap_gid", all_overlap_gid
 
     !# グラフをマージ
     dlb%new%n_vertex = dlb%new%n_internal_vertex + n_external_3 + n_external_4
