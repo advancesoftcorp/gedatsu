@@ -36,10 +36,8 @@ contains
 
     allocate(update_db(comm_size))
 
-    !n_node = maxval(graph%item)
-    !call monolis_alloc_L_1d(internal_list, n_node)
-    !call monolis_get_bool_list_of_internal_connetivity( &
-    !  COM, n_node, graph%n_vertex, graph%index, graph%item, internal_list)
+    call monolis_alloc_I_1d(dlb_conn%old%vertex_id, dlb_conn%old%n_vertex)
+    dlb_conn%old%vertex_id = graph%vertex_id
 
     call gedatsu_dlb_get_domain_id_org(dlb_node%old%n_vertex, COM, domain_id_org)
 
@@ -83,15 +81,8 @@ contains
       endif
     enddo
 
-    if(dlb_conn%COM_internal%send_n_neib == 0)then
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%send_neib_pe, 1)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%send_index, 2)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%send_item, 1)
-    else
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%send_neib_pe, dlb_conn%COM_internal%send_n_neib)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_n_neib + 1)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%send_item, n_item)
-    endif
+    call gedatsu_dlb_alloc_comm_table(dlb_conn%COM_internal%send_n_neib, n_item, &
+      dlb_conn%COM_internal%send_neib_pe, dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item)
 
     in = 0
     do i = 1, comm_size
@@ -113,10 +104,6 @@ contains
       enddo
     enddo
 
-    call monolis_alloc_I_1d(dlb_conn%old%vertex_id, dlb_conn%old%n_vertex)
-
-    dlb_conn%old%vertex_id = graph%vertex_id
-
     !# 送信側の並べ替え用の配列を作成
     call gedatsu_dlb_create_perm_array_conn(dlb_conn, graph, update_db, COM)
 
@@ -129,15 +116,8 @@ contains
       endif
     enddo
 
-    if(dlb_conn%COM_internal%recv_n_neib == 0)then
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_neib_pe, 1)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_index, 2)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_item, 1)
-    else
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_neib_pe, dlb_conn%COM_internal%recv_n_neib)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_n_neib + 1)
-      call monolis_palloc_I_1d(dlb_conn%COM_internal%recv_item, n_item)
-    endif
+    call gedatsu_dlb_alloc_comm_table(dlb_conn%COM_internal%recv_n_neib, n_item, &
+      dlb_conn%COM_internal%recv_neib_pe, dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item)
 
     in = 0
     do i = 1, comm_size
@@ -154,7 +134,16 @@ contains
     dlb_conn%new%n_internal_vertex = in + n_item
     dlb_conn%new%n_vertex = in + n_item
 
+    !# conn グローバル id アップデート
     call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
+
+!> id の perm して、その後通信
+
+    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+       & dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+       & dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
+       & dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
+       & dlb_conn%old%vertex_id, dlb_conn%new%vertex_id, 1, dlb_conn%COM_internal%comm)
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
 
   !> @ingroup group_dlb
@@ -190,8 +179,6 @@ contains
     call monolis_alloc_I_1d(dlb%perm, graph%n_vertex)
     dlb%perm = -1
 
-!write(*,*)"is_send conn", is_send
-
     in_internal = 0
 
     !# 残る内部節点の番号を付与
@@ -201,10 +188,6 @@ contains
         dlb%perm(i) = in_internal
       endif
     enddo
-
-!write(*,*)"graph%n_internal_vertex conn", graph%n_internal_vertex
-!write(*,*)"in_internal conn", in_internal
-!write(*,*)"dlb%perm conn", dlb%perm
   end subroutine gedatsu_dlb_create_perm_array_conn
 
   subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb(dlb, is_send, rank)
@@ -503,6 +486,9 @@ contains
     do i = 1, graph%n_vertex
       if(is_send_conn(i) == 1) n_send_conn = n_send_conn + 1
     enddo
+
+    !write(*,*)"n_send_conn", n_send_conn
+    !write(*,*)"is_send_conn", is_send_conn
   end subroutine gedatsu_dlb_get_n_move_connectivity
 
 end module mod_gedatsu_dlb_comm_conn
