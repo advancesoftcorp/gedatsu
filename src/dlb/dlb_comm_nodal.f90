@@ -88,15 +88,8 @@ contains
       endif
     enddo
 
-    if(dlb%COM_internal%send_n_neib == 0)then
-      call monolis_palloc_I_1d(dlb%COM_internal%send_neib_pe, 1)
-      call monolis_palloc_I_1d(dlb%COM_internal%send_index, 2)
-      call monolis_palloc_I_1d(dlb%COM_internal%send_item, 1)
-    else
-      call monolis_palloc_I_1d(dlb%COM_internal%send_neib_pe, dlb%COM_internal%send_n_neib)
-      call monolis_palloc_I_1d(dlb%COM_internal%send_index, dlb%COM_internal%send_n_neib + 1)
-      call monolis_palloc_I_1d(dlb%COM_internal%send_item, n_item)
-    endif
+    call gedatsu_dlb_alloc_comm_table(dlb%COM_internal%send_n_neib, n_item, &
+      dlb%COM_internal%send_neib_pe, dlb%COM_internal%send_index, dlb%COM_internal%send_item)
 
     in = 0
     do i = 1, comm_size
@@ -136,15 +129,8 @@ contains
       endif
     enddo
 
-    if(dlb%COM_internal%recv_n_neib == 0)then
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, 1)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, 2)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, 1)
-    else
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_neib_pe, dlb%COM_internal%recv_n_neib)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_index, dlb%COM_internal%recv_n_neib + 1)
-      call monolis_palloc_I_1d(dlb%COM_internal%recv_item, n_internal_2)
-    endif
+    call gedatsu_dlb_alloc_comm_table(dlb%COM_internal%recv_n_neib, n_internal_2, &
+      dlb%COM_internal%recv_neib_pe, dlb%COM_internal%recv_index, dlb%COM_internal%recv_item)
 
     in = 0
     do i = 1, comm_size
@@ -463,5 +449,31 @@ contains
       if(is_stay(i)) n_stay_vertex = n_stay_vertex + 1
     enddo
   end subroutine gedatsu_dlb_get_stay_overlap_vertex
+
+  !> @ingroup group_dlb
+  !> 通信テーブルのメモリ割り当て
+  subroutine gedatsu_dlb_alloc_comm_table(n_neib, n_item, neib_pe, index, item)
+    implicit none
+    !> [in] 近傍プロセス数
+    integer(kint), intent(in) :: n_neib
+    !> [in] アイテム総数
+    integer(kint), intent(in) :: n_item
+    !> [out] 近傍プロセスID配列
+    integer(kint), pointer :: neib_pe(:)
+    !> [out] インデックス配列
+    integer(kint), pointer :: index(:)
+    !> [out] アイテム配列
+    integer(kint), pointer :: item(:)
+
+    if(n_neib == 0)then
+      call monolis_palloc_I_1d(neib_pe, 1)
+      call monolis_palloc_I_1d(index, 2)
+      call monolis_palloc_I_1d(item, 1)
+    else
+      call monolis_palloc_I_1d(neib_pe, n_neib)
+      call monolis_palloc_I_1d(index, n_neib + 1)
+      call monolis_palloc_I_1d(item, n_item)
+    endif
+  end subroutine gedatsu_dlb_alloc_comm_table
 end module mod_gedatsu_dlb_comm_nodal
 
