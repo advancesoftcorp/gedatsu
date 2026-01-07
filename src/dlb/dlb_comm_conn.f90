@@ -25,7 +25,6 @@ contains
     integer(kint) :: i, j, in, n_item, comm_size, my_rank
     !integer(kint) :: n_node
     integer(kint), allocatable :: is_send_nodal_vertex(:)
-    integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
     !logical, allocatable :: internal_list(:)
@@ -39,8 +38,6 @@ contains
     call monolis_alloc_I_1d(dlb_conn%old%vertex_id, dlb_conn%old%n_vertex)
     dlb_conn%old%vertex_id = graph%vertex_id
 
-    call gedatsu_dlb_get_domain_id_org(dlb_node%old%n_vertex, COM, domain_id_org)
-
     call monolis_alloc_I_1d(is_send_nodal_vertex, dlb_node%old%n_vertex)
 
     do i = 1, comm_size
@@ -51,7 +48,7 @@ contains
         dlb_node, is_send_nodal_vertex, i - 1)
 
       call monolis_alloc_I_1d(update_db(i)%is_send_node, graph%n_vertex)
-      call gedatsu_dlb_get_n_move_connectivity(graph, is_send_nodal_vertex, &
+      call gedatsu_dlb_get_move_connectivity(graph, is_send_nodal_vertex, &
         update_db(i)%n_send_node, update_db(i)%is_send_node)
     enddo
 
@@ -104,9 +101,6 @@ contains
       enddo
     enddo
 
-    !# 送信側の並べ替え用の配列を作成
-    call gedatsu_dlb_create_perm_array_conn(dlb_conn, graph, update_db, COM)
-
     !# recv table の作成(内部要素のみ)
     n_item = 0
     do i = 1, comm_size
@@ -134,6 +128,9 @@ contains
     dlb_conn%new%n_internal_vertex = in + n_item
     dlb_conn%new%n_vertex = in + n_item
 
+    !# データ送信側で自領域からなくなった成分を詰めるための並べ替え配列
+    call gedatsu_dlb_create_perm_array_conn(dlb_node, dlb_conn, graph, update_db, COM)
+
     !# conn グローバル id アップデート
     call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
 
@@ -148,20 +145,23 @@ contains
 
   !> @ingroup group_dlb
   !> データ送信で自領域からなくなった成分を詰めるための並べ替え配列の作成
-  subroutine gedatsu_dlb_create_perm_array_conn(dlb, graph, update_db, COM)
+  subroutine gedatsu_dlb_create_perm_array_conn(dlb_node, dlb_conn, graph, update_db, COM)
     implicit none
     !> [inout] dlb 構造体
-    type(gedatsu_dlb), intent(inout) :: dlb
+    type(gedatsu_dlb), intent(in) :: dlb_node
+    type(gedatsu_dlb), intent(inout) :: dlb_conn
     !> [in] graph 構造体
     type(gedatsu_graph), intent(in) :: graph
     !> [in] データベース 構造体
     type(gedatsu_update_db), intent(in) :: update_db(:)
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
-    integer(kint) :: i, j, in_internal, comm_size
+    integer(kint) :: i, j, in, jS, jE, in_internal, comm_size, my_rank
+    logical :: is_in
     integer(kint), allocatable :: is_send(:)
 
     comm_size = monolis_mpi_get_local_comm_size(COM%comm)
+    my_rank = monolis_mpi_get_local_my_rank(COM%comm)
 
     !# 送信する全ての計算点を判定
     call monolis_alloc_I_1d(is_send, graph%n_vertex)
@@ -175,17 +175,28 @@ contains
       enddo
     enddo
 
-    !# perm 配列の作成: 内部節点を先に、オーバーラップ節点を後に配置
-    call monolis_alloc_I_1d(dlb%perm, graph%n_vertex)
-    dlb%perm = -1
+    !# perm 配列の作成
+    call monolis_alloc_I_1d(dlb_conn%perm, graph%n_vertex)
+    dlb_conn%perm = -1
 
     in_internal = 0
 
     !# 残る内部節点の番号を付与
     do i = 1, graph%n_vertex
-      if(is_send(i) == 0)then
+      jS = graph%index(i) + 1
+      jE = graph%index(i + 1)
+      is_in = .false.
+      aa:do j = jS, jE
+        in = graph%item(j)
+        if(dlb_node%old%vertex_domain_id(in) == my_rank)then
+          is_in = .true.
+          exit aa
+        endif
+      enddo aa
+
+      if(is_send(i) == 0 .and. is_in)then
         in_internal = in_internal + 1
-        dlb%perm(i) = in_internal
+        dlb_conn%perm(i) = in_internal
       endif
     enddo
   end subroutine gedatsu_dlb_create_perm_array_conn
@@ -245,7 +256,9 @@ contains
     do i = 1, graph_org%n_vertex
       if(dlb_conn%perm(i) /= -1) n_remain = n_remain + 1
     enddo
-    
+
+!write(*,*)"dlb_conn%perm"
+!write(*,*)dlb_conn%perm
 !write(*,*)"n_remain", n_remain
 !write(*,*)dlb_conn%perm
 
@@ -453,7 +466,7 @@ contains
 
   !> @ingroup group_dlb
   !> TBA
-  subroutine gedatsu_dlb_get_n_move_connectivity(graph, is_send_nodal_vertex, &
+  subroutine gedatsu_dlb_get_move_connectivity(graph, is_send_nodal_vertex, &
     & n_send_conn, is_send_conn)
     implicit none
     !> [in] graph 構造体
@@ -486,9 +499,8 @@ contains
     do i = 1, graph%n_vertex
       if(is_send_conn(i) == 1) n_send_conn = n_send_conn + 1
     enddo
-
-    !write(*,*)"n_send_conn", n_send_conn
-    !write(*,*)"is_send_conn", is_send_conn
-  end subroutine gedatsu_dlb_get_n_move_connectivity
+!write(*,*)"n_send_conn", n_send_conn
+!write(*,*)"is_send_conn", is_send_conn
+  end subroutine gedatsu_dlb_get_move_connectivity
 
 end module mod_gedatsu_dlb_comm_conn
