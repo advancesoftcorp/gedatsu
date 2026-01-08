@@ -63,9 +63,6 @@ contains
     recv_n_list = send_n_list
     call monolis_alltoall_I1(comm_size, recv_n_list, COM%comm)
 
-!write(*,*)"send_n_list", send_n_list
-!write(*,*)"recv_n_list", recv_n_list
-
     !# COM_internal構造体の初期化
     call monolis_com_finalize(dlb_conn%COM_internal)
 
@@ -122,19 +119,17 @@ contains
       endif
     enddo
 
+    !# データ送信側で自領域からなくなった成分を詰めるための並べ替え配列
+    call gedatsu_dlb_create_perm_array_conn(dlb_node, dlb_conn, graph, update_db, COM)
+
     in = maxval(dlb_conn%perm)
     call monolis_get_sequence_array_I(dlb_conn%COM_internal%recv_item, n_item, in + 1, 1)
 
     dlb_conn%new%n_internal_vertex = in + n_item
     dlb_conn%new%n_vertex = in + n_item
 
-    !# データ送信側で自領域からなくなった成分を詰めるための並べ替え配列
-    call gedatsu_dlb_create_perm_array_conn(dlb_node, dlb_conn, graph, update_db, COM)
-
     !# conn グローバル id アップデート
     call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
-
-!> id の perm して、その後通信
 
     call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
        & dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &

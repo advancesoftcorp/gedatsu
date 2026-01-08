@@ -296,7 +296,7 @@ contains
     implicit none
     !> [in] 配列長さ
     integer(kint) :: n
-    !> [in] COM 構造体
+    !> [in] COM 構造
     type(monolis_COM), intent(in) :: COM
     !> [out] 元の領域番号
     integer(kint), allocatable, intent(out) :: domain_id_org(:)
