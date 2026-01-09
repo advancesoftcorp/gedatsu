@@ -75,12 +75,23 @@ contains
   end subroutine gedatsu_dlb_construct_connectivity_graph_manager
 
   !> @ingroup group_dlb
+  !> 負荷分散：負荷分散前の計算点数を取得
+  subroutine gedatsu_dlb_get_old_n_vertex(dlb, n_vertex)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb), intent(in) :: dlb
+    !> [out] 計算点数
+    integer(kint), intent(out) :: n_vertex
+    n_vertex = dlb%old%n_vertex
+  end subroutine gedatsu_dlb_get_old_n_vertex
+
+  !> @ingroup group_dlb
   !> 負荷分散：更新後のグラフの全ノード数を取得
   subroutine gedatsu_dlb_get_new_n_vertex(dlb, n_vertex)
     implicit none
     !> [in] dlb 構造体
     type(gedatsu_dlb) :: dlb
-    !> [out] 更新後のノード数
+    !> [out] 更新後の計算点数
     integer(kint), intent(out) :: n_vertex
     n_vertex = dlb%new%n_vertex
   end subroutine gedatsu_dlb_get_new_n_vertex
