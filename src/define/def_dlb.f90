@@ -67,4 +67,26 @@ contains
     !# perm 配列の解放
     call monolis_dealloc_I_1d(dlb%perm)
   end subroutine gedatsu_dlb_finalize
+
+  !> @ingroup group_dlb
+  !> 負荷分散：負荷分散前の計算点数を取得
+  subroutine gedatsu_dlb_get_old_n_vertex(dlb, n_vertex)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb), intent(in) :: dlb
+    !> [out] 計算点数
+    integer(kint), intent(out) :: n_vertex
+    n_vertex = dlb%old%n_vertex
+  end subroutine gedatsu_dlb_get_old_n_vertex
+
+  !> @ingroup group_dlb
+  !> 負荷分散：負荷分散後の計算点数を取得
+  subroutine gedatsu_dlb_get_new_n_vertex(dlb, n_vertex)
+    implicit none
+    !> [inout] dlb 構造体
+    type(gedatsu_dlb), intent(in) :: dlb
+    !> [out] 計算点数
+    integer(kint), intent(out) :: n_vertex
+    n_vertex = dlb%new%n_vertex
+  end subroutine gedatsu_dlb_get_new_n_vertex
 end module mod_gedatsu_dlb
