@@ -35,6 +35,7 @@ contains
 
     allocate(update_db(comm_size))
 
+    dlb_conn%old%n_vertex = graph%n_vertex
     call monolis_alloc_I_1d(dlb_conn%old%vertex_id, dlb_conn%old%n_vertex)
     dlb_conn%old%vertex_id = graph%vertex_id
 

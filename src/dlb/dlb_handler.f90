@@ -171,7 +171,7 @@ contains
       in = dlb%perm(i)
       if(in == -1) cycle
       do j = 1, ndof
-        var_new(ndof*(i-1) + j) = var_org(ndof*(in-1) + j)
+        var_new(ndof*(in-1) + j) = var_org(ndof*(i-1) + j)
       enddo
     enddo
 
@@ -210,7 +210,7 @@ contains
       in = dlb%perm(i)
       if(in == -1) cycle
       do j = 1, ndof
-        var_new(ndof*(i-1) + j) = var_org(ndof*(in-1) + j)
+        var_new(ndof*(in-1) + j) = var_org(ndof*(i-1) + j)
       enddo
     enddo
 
@@ -249,7 +249,7 @@ contains
       in = dlb%perm(i)
       if(in == -1) cycle
       do j = 1, ndof
-        var_new(ndof*(i-1) + j) = var_org(ndof*(in-1) + j)
+        var_new(ndof*(in-1) + j) = var_org(ndof*(i-1) + j)
       enddo
     enddo
 
