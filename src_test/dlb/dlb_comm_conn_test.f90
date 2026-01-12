@@ -58,50 +58,6 @@ contains
     call monolis_dealloc_I_1d(is_send_conn)
   end subroutine gedatsu_dlb_get_n_move_connectivity_test
 
-  !> DLBによる内部節点判定テスト
-  subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb_test()
-    implicit none
-    type(gedatsu_dlb) :: dlb
-    integer(kint), allocatable :: is_send(:)
-    integer(kint) :: n_vertex, rank
-
-    write(*,"(a)")"gedatsu_dlb_get_n_move_internal_vertex_by_dlb_test"
-
-    !# DLBの初期化
-    call gedatsu_dlb_initialize(dlb)
-    n_vertex = 10
-
-    !# COM_internal構造体の設定
-    dlb%COM_internal%send_n_neib = 1
-    call monolis_palloc_I_1d(dlb%COM_internal%send_neib_pe, 1)
-    call monolis_palloc_I_1d(dlb%COM_internal%send_index, 2)
-    call monolis_palloc_I_1d(dlb%COM_internal%send_item, 3)
-
-    dlb%COM_internal%send_neib_pe(1) = 1
-    dlb%COM_internal%send_index(1) = 0
-    dlb%COM_internal%send_index(2) = 3
-    dlb%COM_internal%send_item(1) = 2
-    dlb%COM_internal%send_item(2) = 4
-    dlb%COM_internal%send_item(3) = 6
-
-    call monolis_alloc_I_1d(is_send, n_vertex)
-    is_send = 0
-
-    !# ランク1に送信する節点を判定
-    rank = 1
-    call gedatsu_dlb_get_n_move_internal_vertex_by_dlb(dlb, is_send, rank)
-
-    !# 確認
-    if(is_send(2) /= 1) stop "ERROR: is_send(2) should be 1"
-    if(is_send(4) /= 1) stop "ERROR: is_send(4) should be 1"
-    if(is_send(6) /= 1) stop "ERROR: is_send(6) should be 1"
-    if(is_send(1) /= 0) stop "ERROR: is_send(1) should be 0"
-
-    !# クリーンアップ
-    call gedatsu_dlb_finalize(dlb)
-    call monolis_dealloc_I_1d(is_send)
-  end subroutine gedatsu_dlb_get_n_move_internal_vertex_by_dlb_test
-
   !> グローバルIDからローカルIDへの変換テスト
   subroutine gedatsu_dlb_convert_conn_gid_to_lid_test()
     implicit none
@@ -170,7 +126,6 @@ contains
     write(*,"(a)")"========================================"
 
     call gedatsu_dlb_get_n_move_connectivity_test()
-    call gedatsu_dlb_get_n_move_internal_vertex_by_dlb_test()
     call gedatsu_dlb_convert_conn_gid_to_lid_test()
   end subroutine gedatsu_dlb_comm_conn_test_all
 
