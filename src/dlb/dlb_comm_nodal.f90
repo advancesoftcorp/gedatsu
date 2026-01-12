@@ -48,8 +48,6 @@ contains
       endif
     enddo
 
-!write(*,*)"n_internal_1", n_internal_1
-
     !# 条件 (2) による送受信内部節点の判定
     !## 各領域への送信計算点の情報を取得
     do i = 1, comm_size
@@ -70,11 +68,6 @@ contains
 
     recv_n_list = send_n_list
     call monolis_alltoall_I1(comm_size, recv_n_list, COM%comm)
-
-!write(*,*)"send_n_list"
-!write(*,*)send_n_list
-!write(*,*)"recv_n_list"
-!write(*,*)recv_n_list
 
     !## COM_internal構造体の初期化
     call monolis_com_finalize(dlb%COM_internal)
@@ -111,15 +104,6 @@ contains
       enddo
     enddo
 
-!write(*,*)"dlb%COM_internal%send_neib_pe"
-!write(*,*)dlb%COM_internal%send_neib_pe
-!write(*,*)"dlb%COM_internal%send_index"
-!write(*,*)dlb%COM_internal%send_index
-!write(*,*)"dlb%COM_internal%send_item"
-!write(*,*)dlb%COM_internal%send_item
-!write(*,*)"perm"
-!write(*,*)dlb%perm
-
     !## recv table の作成(内部節点のみ)
     n_internal_2 = 0
     do i = 1, comm_size
@@ -145,18 +129,8 @@ contains
 
     dlb%new%n_internal_vertex = n_internal_1 + n_internal_2
 
-!write(*,*)"n_internal_2", n_internal_2
-
-!write(*,*)"dlb%COM_internal%recv_item"
-!write(*,*)dlb%COM_internal%recv_item
-
-!write(*,*)"dlb%new%n_internal_vertex"
-!write(*,*)dlb%new%n_internal_vertex
-
     !# 条件 (3) によるオーバーラップ節点の判定
     call gedatsu_dlb_get_stay_overlap_vertex(graph, n_external_3, is_stay, my_rank)
-
-!write(*,*)"n_external_3", n_external_3
 
     !# 条件 (4) によるオーバーラップ節点の判定
     !# グローバル ID を通信して標準通信テーブルを構築
@@ -181,18 +155,10 @@ contains
     recv_n_list = send_n_list
     call monolis_alltoall_I1(comm_size, recv_n_list, COM%comm)
 
-!write(*,*)"send_n_list OVL"
-!write(*,*)send_n_list
-!write(*,*)"recv_n_list OVL"
-!write(*,*)recv_n_list
-
     call monolis_com_finalize(dlb%COM_overlap)
 
     !# 自領域の送信オーバーラップ節点数の合計
     n_send = sum(send_n_list)
-
-!write(*,*)"n_send", n_send
-!write(*,*)n_item
 
     !# 送信するオーバーラップ節点のグローバルIDを収集
     if(n_send > 0)then
@@ -214,7 +180,6 @@ contains
     endif
 
     n_item = sum(recv_n_list)
-!write(*,*)"n_recv", n_item
 
     call monolis_alloc_I_1d(all_overlap_gid, n_item)
     call monolis_alloc_I_1d(send_displs, comm_size)
@@ -236,9 +201,6 @@ contains
     !# ソートして重複を除去
     call monolis_qsort_I_1d(all_overlap_gid, 1, n_item)
     call monolis_get_uniq_array_I(all_overlap_gid, n_item, n_external_4)
-
-!write(*,*)"n_external_4", n_external_4
-!write(*,*)"all_overlap_gid", all_overlap_gid
 
     !# グラフをマージ
     dlb%new%n_vertex = dlb%new%n_internal_vertex + n_external_3 + n_external_4
