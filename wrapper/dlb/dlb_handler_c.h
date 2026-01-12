@@ -9,91 +9,105 @@ extern "C" {
 #include "gedatsu_def_graph_c.h"
 #include "gedatsu_def_dlb_c.h"
 #include "monolis_utils.h"
-#include <complex.h>
 
-/* External function prototypes */
-void monolis_SendRecv_I(
-  int send_n_neib, int* send_neib_pe,
-  int recv_n_neib, int* recv_neib_pe,
-  int* send_index, int* send_item,
-  int* recv_index, int* recv_item,
-  int* send_data, int* recv_data, int ndof, int comm);
-
-void monolis_SendRecv_R(
-  int send_n_neib, int* send_neib_pe,
-  int recv_n_neib, int* recv_neib_pe,
-  int* send_index, int* send_item,
-  int* recv_index, int* recv_item,
-  double* send_data, double* recv_data, int ndof, int comm);
-
-void monolis_SendRecv_C(
-  int send_n_neib, int* send_neib_pe,
-  int recv_n_neib, int* recv_neib_pe,
-  int* send_index, int* send_item,
-  int* recv_index, int* recv_item,
-  double complex* send_data, double complex* recv_data, int ndof, int comm);
 
 /**
  * @brief 動的負荷分散のための事前分析
  * @param[out] dlb DLB 構造体
- * @param[in,out] graph グラフ構造体
- * @param[in] com COM 構造体
- * @param[in] n_node_wgt ノード重みの次元数
+ * @param[in,out] graph_node グラフ構造体
  * @param[in] node_wgt ノード重み
- * @param[in] n_edge_wgt エッジ重みの次元数
  * @param[in] edge_wgt エッジ重み
+ * @param[in] com COM 構造体
  * @ingroup dlb
  */
 void gedatsu_dlb_analysis_with_weight(
   GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* graph,
-  MONOLIS_COM* com,
-  int n_node_wgt,
-  int** node_wgt,
-  int n_edge_wgt,
-  int** edge_wgt);
+  GEDATSU_GRAPH* graph_node,
+  int* node_wgt,
+  int* edge_wgt,
+  MONOLIS_COM* com);
 
 /**
- * @brief 負荷分散：ノードグラフ情報のアップデート（配列のメモリ再確保）
+ * @brief 負荷分散：ノードグラフ情報のマネジメント構造体の確保
  * @param[in] dlb DLB 構造体
- * @param[in,out] graph_org 元のグラフ構造体
+ * @param[in] graph_node グラフ構造体
  * @param[in] com COM 構造体
- * @param[in,out] graph_new 新しいグラフ構造体
  * @ingroup dlb
  */
-void gedatsu_dlb_update_nodal_graph(
+void gedatsu_dlb_construct_nodal_graph_manager(
   GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* graph_org,
-  MONOLIS_COM* com,
-  GEDATSU_GRAPH* graph_new);
+  GEDATSU_GRAPH* graph_node,
+  MONOLIS_COM* com);
+
+/**
+ * @brief 負荷分散：付随グラフ情報のマネジメント構造体の確保
+ * @param[in] dlb_node DLB 構造体
+ * @param[in] dlb_conn DLB 構造体
+ * @param[in] graph_conn グラフ構造体
+ * @param[in] com COM 構造体
+ * @ingroup dlb
+ */
+void gedatsu_dlb_construct_connectivity_graph_manager(
+  GEDATSU_DLB* dlb_node,
+  GEDATSU_DLB* dlb_conn,
+  GEDATSU_GRAPH* graph_conn,
+  MONOLIS_COM* com);
+
+/**
+ * @brief 負荷分散：負荷分散前の計算点数を取得
+ * @param[in] dlb DLB 構造体
+ * @param[out] n_vertex 計算点数
+ * @ingroup dlb
+ */
+void gedatsu_dlb_get_old_n_vertex(
+  GEDATSU_DLB* dlb,
+  int* n_vertex);
+
+/**
+ * @brief 負荷分散：更新後のグラフの全ノード数を取得
+ * @param[in] dlb DLB 構造体
+ * @param[out] n_vertex 更新後の計算点数
+ * @ingroup dlb
+ */
+void gedatsu_dlb_get_new_n_vertex(
+  GEDATSU_DLB* dlb,
+  int* n_vertex);
+
+/**
+ * @brief 負荷分散：更新後のグラフの内部ノード数を取得
+ * @param[in] dlb DLB 構造体
+ * @param[out] n_internal_vertex 更新後のノード数
+ * @ingroup dlb
+ */
+void gedatsu_dlb_get_new_n_internal_vertex(
+  GEDATSU_DLB* dlb,
+  int* n_internal_vertex);
+
+/**
+ * @brief 負荷分散：ノードグラフ情報の通信テーブル更新
+ * @param[in] dlb DLB 構造体
+ * @param[in] com COM 構造体
+ * @ingroup dlb
+ */
+void gedatsu_dlb_update_communicator(
+  GEDATSU_DLB* dlb,
+  MONOLIS_COM* com);
 
 /**
  * @brief 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保）
- * @param[in] dlb DLB 構造体
- * @param[in,out] nodal_graph_org 元の節点グラフ構造体
- * @param[in,out] nodal_graph_new 新しい節点グラフ構造体
- * @param[in,out] conn_graph_org 元の接続性グラフ構造体
+ * @param[in] dlb_node DLB 構造体
+ * @param[in] dlb_conn DLB 構造体
+ * @param[in,out] graph_org 元のグラフ構造体
+ * @param[in,out] graph_new 新しいグラフ構造体
  * @param[in] com COM 構造体
- * @param[in,out] conn_graph_new 新しい接続性グラフ構造体
  * @ingroup dlb
  */
 void gedatsu_dlb_update_connectivity_graph(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* nodal_graph_org,
-  GEDATSU_GRAPH* nodal_graph_new,
-  GEDATSU_GRAPH* conn_graph_org,
-  MONOLIS_COM* com,
-  GEDATSU_GRAPH* conn_graph_new);
-
-/**
- * @brief ローカル接続性の取得
- * @param[in] nodal_graph_new 新しい節点グラフ構造体
- * @param[in,out] conn_graph_new 新しい接続性グラフ構造体
- * @ingroup dlb
- */
-void gedatsi_dlb_get_local_conn(
-  GEDATSU_GRAPH* nodal_graph_new,
-  GEDATSU_GRAPH* conn_graph_new);
+  GEDATSU_DLB* dlb_node,
+  GEDATSU_DLB* dlb_conn,
+  GEDATSU_GRAPH* graph_org,
+  GEDATSU_GRAPH* graph_new,
+  MONOLIS_COM* com);
 
 /**
  * @brief 負荷分散：1次元整数配列のアップデート（配列のメモリ再確保）
@@ -136,78 +150,6 @@ void gedatsu_dlb_update_C_1d(
   int ndof,
   double complex* var_org,
   double complex* var_new);
-
-/**
- * @brief var_org から var_new にコピーする際のpermutation配列の作成
- * @param[in,out] dlb DLB 構造体
- * @param[in] graph_org 元のグラフ構造体
- * @param[in] graph_new 新しいグラフ構造体
- * @ingroup dlb
- */
-void gedatsu_dlb_get_perm_array(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* graph_org,
-  GEDATSU_GRAPH* graph_new);
-
-/* External functions from other modules */
-void gedatsu_graph_repartition_with_weight(
-  GEDATSU_GRAPH* graph,
-  MONOLIS_COM* com,
-  int n_node_wgt,
-  int** node_wgt,
-  int n_edge_wgt,
-  int** edge_wgt);
-
-void gedatsu_dlb_get_nodal_graph_comm_table(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* graph,
-  MONOLIS_COM* com);
-
-void gedatsu_dlb_get_temporary_nodal_graph(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* graph_org,
-  GEDATSU_GRAPH* graph_tmp,
-  int* recv_global_id,
-  int* recv_domain_org,
-  MONOLIS_COM* com);
-
-void gedatsu_dlb_get_new_nodal_graph(
-  GEDATSU_GRAPH* graph_tmp,
-  GEDATSU_GRAPH* graph_new,
-  MONOLIS_COM* com);
-
-void gedatsu_dlb_get_nodal_graph_comm_table_modify(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* graph_new,
-  int* recv_global_id,
-  int* recv_domain_org,
-  MONOLIS_COM* com);
-
-void gedatsu_dlb_get_conn_graph_comm_table(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* nodal_graph,
-  GEDATSU_GRAPH* conn_graph,
-  MONOLIS_COM* com);
-
-void gedatsu_dlb_get_temporary_conn_graph(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* nodal_graph_org,
-  GEDATSU_GRAPH* nodal_graph_new,
-  GEDATSU_GRAPH* conn_graph_org,
-  GEDATSU_GRAPH* conn_graph_new,
-  int* recv_global_id,
-  MONOLIS_COM* com);
-
-void gedatsu_dlb_get_conn_graph_comm_table_modify(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* graph_new,
-  int* recv_global_id,
-  MONOLIS_COM* com);
-
-void gedatsu_dlb_get_domain_id_org(
-  GEDATSU_GRAPH* graph,
-  MONOLIS_COM* com,
-  int** domain_id_org);
 
 #ifdef __cplusplus
 }
