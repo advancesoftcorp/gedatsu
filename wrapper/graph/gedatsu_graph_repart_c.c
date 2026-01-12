@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include "gedatsu_graph_repart_c.h"
+#include "gedatsu_wrapper_parmetis_c.h"
 #include "monolis_utils.h"
 
 /* グラフを再分割して再分割後に属する領域番号を取得（節点重みなし） */
@@ -23,7 +24,7 @@ void gedatsu_graph_repartition(
   vertex_id = monolis_alloc_I_1d(vertex_id, graph->n_vertex);
 
   /* 各プロセスの頂点数分布を取得 */
-  monolis_com_n_vertex_list(graph->n_internal_vertex, com->comm, vtxdist);
+  monolis_com_n_vertex_list(graph->n_internal_vertex, com->comm, &vtxdist);
 
   /* グローバル頂点IDを生成 */
   monolis_generate_global_vertex_id(graph->n_internal_vertex, graph->n_vertex, vertex_id, com);
@@ -63,7 +64,7 @@ void gedatsu_graph_repartition_with_weight(
   vertex_id = monolis_alloc_I_1d(vertex_id, graph->n_vertex);
 
   /* 各プロセスの頂点数分布を取得 */
-  monolis_com_n_vertex_list(graph->n_internal_vertex, com->comm, vtxdist);
+  monolis_com_n_vertex_list(graph->n_internal_vertex, com->comm, &vtxdist);
 
   /* グローバル頂点IDを生成 */
   monolis_generate_global_vertex_id(graph->n_internal_vertex, graph->n_vertex, vertex_id, com);

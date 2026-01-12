@@ -17,7 +17,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   int* all_overlap_gid = NULL;
   int* send_displs = NULL;
   int* recv_displs = NULL;
-  bool* is_stay = NULL;
+  int* is_stay = NULL;
   int i, j, in, comm_size, my_rank, n_item, n_send;
   int n_internal_1, n_internal_2, n_external_3, n_external_4;
 
@@ -28,7 +28,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   /* update_dbの初期化 */
   update_db = (GEDATSU_UPDATE_DB*)calloc(comm_size, sizeof(GEDATSU_UPDATE_DB));
   
-  gedatsu_dlb_get_domain_id_org(graph->n_vertex, com, &domain_id_org);
+  gedatsu_dlb_get_domain_id_org(graph, com, &domain_id_org);
 
   /* 内部節点セクション */
   /* 条件 (1) による内部節点の判定 */
@@ -275,22 +275,21 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
 
 /* 元の領域番号の取得 */
 void gedatsu_dlb_get_domain_id_org(
-  int n,
+  GEDATSU_GRAPH* graph,
   MONOLIS_COM* com,
   int** domain_id_org)
 {
   int my_rank, i;
-  double tcomm;
 
-  *domain_id_org = monolis_alloc_I_1d(*domain_id_org, n);
+  *domain_id_org = monolis_alloc_I_1d(*domain_id_org, graph->n_vertex);
 
   my_rank = monolis_mpi_get_local_my_rank(com->comm);
 
-  for(i = 0; i < n; i++) {
+  for(i = 0; i < graph->n_vertex; i++) {
     (*domain_id_org)[i] = my_rank;
   }
 
-  monolis_mpi_update_I(com, 1, *domain_id_org, &tcomm);
+  monolis_update_vertex_domain_id(*domain_id_org, graph->n_vertex, com);
 }
 
 /* 内部計算点のうち、送信する計算点数の取得 */
@@ -399,12 +398,12 @@ void gedatsu_dlb_get_move_overlap_vertex(
 void gedatsu_dlb_get_stay_overlap_vertex(
   GEDATSU_GRAPH* graph,
   int* n_stay_vertex,
-  bool** is_stay,
+  int** is_stay,
   int my_rank)
 {
   int i, j, jS, jE, jn;
 
-  *is_stay = (bool*)calloc(graph->n_vertex, sizeof(bool));
+  *is_stay = (int*)calloc(graph->n_vertex, sizeof(int));
 
   for(i = 0; i < graph->n_vertex; i++) {
     if(graph->vertex_domain_id[i] != my_rank) continue;
@@ -414,7 +413,7 @@ void gedatsu_dlb_get_stay_overlap_vertex(
     for(j = jS; j < jE; j++) {
       jn = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
       if(graph->vertex_domain_id[jn] != my_rank) {
-        (*is_stay)[jn] = true;
+        (*is_stay)[jn] = 1;
       }
     }
   }
