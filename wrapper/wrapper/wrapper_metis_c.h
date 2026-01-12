@@ -8,39 +8,6 @@ extern "C" {
 
 #include "monolis_utils.h"
 
-/* METIS option structure for testing */
-typedef struct {
-  int option_type;    /* パーティショニング方法 */
-  int debug_level;    /* デバッグレベル */
-  int seed;          /* 乱数シード */
-  float ufactor;     /* 不均衡許容度 */
-} GEDATSU_METIS_OPTION;
-
-/* METIS external function prototypes */
-int METIS_PartGraphRecursive(
-  int* nvtxs,
-  int* ncon,
-  int* xadj,
-  int* adjncy,
-  int* vwgt,
-  int* vsize,
-  int* adjwgt,
-  int* nparts,
-  float* tpwgts,
-  float* ubvec,
-  int* options,
-  int* objval,
-  int* part);
-
-int METIS_NodeND(
-  int* nvtxs,
-  int* xadj,
-  int* adjncy,
-  int* vwgt,
-  int* options,
-  int* perm,
-  int* iperm);
-
 /**
  * @brief METIS ラッパー関数（グラフ重みなし）
  * @param[in] n_vertex グラフのノード数
@@ -92,14 +59,6 @@ void gedatsu_part_graph_metis_reordering(
   int* item,
   int* perm,
   int* iperm);
-
-/**
- * @brief METIS オプション構造体を初期化
- * @param[out] option METISオプション構造体
- * @ingroup wrapper
- */
-void gedatsu_metis_option_init(
-  GEDATSU_METIS_OPTION* option);
 
 #ifdef __cplusplus
 }

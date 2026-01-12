@@ -201,15 +201,3 @@ void gedatsu_part_graph_metis_reordering(
   }
 #endif
 }
-/* METIS オプション構造体を初期化 */
-void gedatsu_metis_option_init(
-  GEDATSU_METIS_OPTION* option)
-{
-  if (option == NULL) return;
-  
-  /* デフォルト値を設定 */
-  option->option_type = 0;  /* Recursive bisection */
-  option->debug_level = 0;  /* デバッグなし */
-  option->seed = -1;        /* ランダムシード */
-  option->ufactor = 1.03f;  /* 3%の不均衡許容 */
-}
