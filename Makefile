@@ -91,10 +91,10 @@ SRC_GRAPH = \
   graph_handler.f90 \
   graph_convert.f90 \
   graph_part.f90 \
+  graph_repart.f90 \
   graph_merge.f90
 
 SRC_DLB = \
-  graph_repart.f90 \
   dlb_comm_nodal.f90 \
   dlb_comm_conn.f90 \
   dlb_handler.f90
