@@ -1,439 +1,480 @@
 #include <stdlib.h>
 #include <stdbool.h>
 #include "dlb_comm_conn_c.h"
+#include "dlb_comm_nodal_c.h"
 #include "monolis_utils.h"
 
 /* 動的負荷分散のための通信テーブル作成（付随グラフ） */
 void gedatsu_dlb_get_conn_graph_comm_table(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* nodal_graph,
-  GEDATSU_GRAPH* conn_graph,
+  GEDATSU_DLB* dlb_node,
+  GEDATSU_DLB* dlb_conn,
+  GEDATSU_GRAPH* graph,
   MONOLIS_COM* com)
 {
   GEDATSU_UPDATE_DB* update_db = NULL;
-  int* is_send_nodal_vertex = NULL;
   int* domain_id_org = NULL;
-  int* send_n_node_list = NULL;
-  int* recv_n_node_list = NULL;
-  int* send_n_edge_list = NULL;
-  int* recv_n_edge_list = NULL;
-  int i, comm_size, my_rank, no_use;
+  int* send_n_list = NULL;
+  int* recv_n_list = NULL;
+  bool* is_stay_conn = NULL;
+  int i, j, in, jn, jS, jE, n_item, comm_size, my_rank, n_stay;
+  bool is_stay;
 
-  /* 送信計算点の情報取得 */
+  /* MPI情報の取得 */
   my_rank = monolis_mpi_get_local_my_rank(com->comm);
   comm_size = monolis_mpi_get_local_comm_size(com->comm);
 
-  gedatsu_dlb_get_domain_id_org(nodal_graph, com, &domain_id_org);
+  /* update_dbの初期化 */
+  update_db = (GEDATSU_UPDATE_DB*)calloc(comm_size, sizeof(GEDATSU_UPDATE_DB));
 
-  update_db = (GEDATSU_UPDATE_DB*)malloc(sizeof(GEDATSU_UPDATE_DB) * comm_size);
-  for(i = 0; i < comm_size; i++) {
-    update_db[i].n_send_node = 0;
-    update_db[i].n_send_edge = 0;
-    update_db[i].is_send_node = NULL;
-    update_db[i].is_send_edge = NULL;
+  dlb_conn->old.n_vertex = graph->n_vertex;
+  dlb_conn->old.vertex_id = monolis_alloc_I_1d(dlb_conn->old.vertex_id, dlb_conn->old.n_vertex);
+  for(i = 0; i < graph->n_vertex; i++) {
+    dlb_conn->old.vertex_id[i] = graph->vertex_id[i];
   }
 
-  for(i = 0; i < comm_size; i++) {
-    if(my_rank == i) continue;
+  is_stay_conn = (bool*)calloc(dlb_conn->old.n_vertex, sizeof(bool));
+  gedatsu_dlb_get_domain_id_org(dlb_node->old.n_vertex, com, &domain_id_org);
+
+  /* 条件 (1) による要素の判定 */
+  n_stay = 0;
+  for(i = 0; i < graph->n_vertex; i++) {
+    jS = graph->index[i];
+    jE = graph->index[i + 1];
+    is_stay = false;
     
-    /* 各領域番号に送る要素とエッジ数を格納 */
-    is_send_nodal_vertex = monolis_alloc_I_1d(is_send_nodal_vertex, nodal_graph->n_vertex);
-    gedatsu_dlb_get_n_move_vertex(nodal_graph, &no_use, 
-      is_send_nodal_vertex, domain_id_org, my_rank, i);
-
-    update_db[i].is_send_node = monolis_alloc_I_1d(update_db[i].is_send_node, conn_graph->n_vertex);
-    update_db[i].is_send_edge = monolis_alloc_I_1d(update_db[i].is_send_edge, conn_graph->index[conn_graph->n_vertex]);
-    
-    gedatsu_dlb_get_n_move_connectivity(conn_graph, is_send_nodal_vertex,
-      &update_db[i].n_send_node, update_db[i].is_send_node,
-      &update_db[i].n_send_edge, update_db[i].is_send_edge);
-
-    monolis_dealloc_I_1d(&is_send_nodal_vertex);
-  }
-
-  /* 送信計算点（要素）の全体情報取得 */
-  send_n_node_list = monolis_alloc_I_1d(send_n_node_list, comm_size);
-  recv_n_node_list = monolis_alloc_I_1d(recv_n_node_list, comm_size);
-
-  for(i = 0; i < comm_size; i++) {
-    send_n_node_list[i] = update_db[i].n_send_node;
-  }
-
-  for(i = 0; i < comm_size; i++) {
-    recv_n_node_list[i] = send_n_node_list[i];
-  }
-  monolis_alltoall_I1(comm_size, recv_n_node_list, com->comm);
-
-  /* エッジ（コネクティビティ）の全体情報取得 */
-  send_n_edge_list = monolis_alloc_I_1d(send_n_edge_list, comm_size);
-  recv_n_edge_list = monolis_alloc_I_1d(recv_n_edge_list, comm_size);
-
-  for(i = 0; i < comm_size; i++) {
-    send_n_edge_list[i] = update_db[i].n_send_edge;
-  }
-
-  for(i = 0; i < comm_size; i++) {
-    recv_n_edge_list[i] = send_n_edge_list[i];
-  }
-  monolis_alltoall_I1(comm_size, recv_n_edge_list, com->comm);
-
-  gedatsu_dlb_generate_nodal_graph_comm_table(dlb, conn_graph, update_db,
-    send_n_node_list, recv_n_node_list,
-    send_n_edge_list, recv_n_edge_list, com);
-
-  /* メモリ解放 */
-  for(i = 0; i < comm_size; i++) {
-    if(update_db[i].is_send_node) monolis_dealloc_I_1d(&update_db[i].is_send_node);
-    if(update_db[i].is_send_edge) monolis_dealloc_I_1d(&update_db[i].is_send_edge);
-  }
-  free(update_db);
-  monolis_dealloc_I_1d(&domain_id_org);
-  monolis_dealloc_I_1d(&send_n_node_list);
-  monolis_dealloc_I_1d(&recv_n_node_list);
-  monolis_dealloc_I_1d(&send_n_edge_list);
-  monolis_dealloc_I_1d(&recv_n_edge_list);
-}
-
-/* 動的負荷分散のためのグラフ構造アップデート */
-void gedatsu_dlb_get_temporary_conn_graph(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* nodal_graph_org,
-  GEDATSU_GRAPH* nodal_graph_new,
-  GEDATSU_GRAPH* conn_graph_org,
-  GEDATSU_GRAPH* conn_graph_new,
-  int* recv_global_id,
-  MONOLIS_COM* com)
-{
-  GEDATSU_GRAPH graph_temp;
-  int n_recv_node, n_recv_edge, n_send_edge, n_recv_conn;
-  int n_merge_edge, n_item;
-  int i, j, jS, jE, in, jn, i1, my_rank, id1, id2;
-  int* send_edge = NULL;
-  int* recv_edge = NULL;
-  int* is_merge_edge = NULL;
-  int* global_conn_id_tmp = NULL;
-  int* recv_conn_index = NULL;
-  int* recv_conn_item = NULL;
-  int* recv_global_id_tmp = NULL;
-  int* recv_global_id_used = NULL;
-  int* is_dup = NULL;
-  bool is_move_tmp;
-
-  /* 初期化 */
-  graph_temp.n_vertex = 0;
-  graph_temp.vertex_id = NULL;
-  graph_temp.index = NULL;
-  graph_temp.item = NULL;
-
-  my_rank = monolis_mpi_get_local_my_rank(com->comm);
-
-  /* 計算点の送受信 */
-  n_recv_node = dlb->COM_node.recv_index[dlb->COM_node.recv_n_neib];
-
-  /* recv_global_id is assumed to be pre-allocated by caller */
-
-  monolis_SendRecv_I(dlb->COM_node.send_n_neib, dlb->COM_node.send_neib_pe,
-    dlb->COM_node.recv_n_neib, dlb->COM_node.recv_neib_pe,
-    dlb->COM_node.send_index, dlb->COM_node.send_item,
-    dlb->COM_node.recv_index, dlb->COM_node.recv_item,
-    conn_graph_org->vertex_id, recv_global_id, 1, dlb->COM_node.comm);
-
-  /* エッジの送受信 */
-  n_send_edge = conn_graph_org->index[conn_graph_org->n_vertex];
-  n_recv_edge = dlb->COM_edge.recv_index[dlb->COM_edge.recv_n_neib];
-
-  send_edge = monolis_alloc_I_1d(send_edge, 2 * n_send_edge);
-  recv_edge = monolis_alloc_I_1d(recv_edge, 2 * n_recv_edge);
-
-  for(i = 0; i < conn_graph_org->n_vertex; i++) {
-    jS = conn_graph_org->index[i];
-    jE = conn_graph_org->index[i + 1];
     for(j = jS; j < jE; j++) {
-      in = conn_graph_org->item[j] - 1; /* 0-based indexing */
-      send_edge[2*j] = conn_graph_org->vertex_id[i];
-      send_edge[2*j + 1] = nodal_graph_org->vertex_id[in];
-    }
-  }
-
-  monolis_SendRecv_I(dlb->COM_edge.send_n_neib, dlb->COM_edge.send_neib_pe,
-    dlb->COM_edge.recv_n_neib, dlb->COM_edge.recv_neib_pe,
-    dlb->COM_edge.send_index, dlb->COM_edge.send_item,
-    dlb->COM_edge.recv_index, dlb->COM_edge.recv_item,
-    send_edge, recv_edge, 2, dlb->COM_edge.comm);
-
-  /* 2次元エッジ配列をconn情報に変換 */
-  if(n_recv_edge > 0) {
-    n_recv_conn = 1;
-    for(i = 0; i < n_recv_edge - 1; i++) {
-      if(recv_edge[2*i] != recv_edge[2*(i+1)]) {
-        n_recv_conn++;
-      }
-    }
-
-    recv_conn_index = monolis_alloc_I_1d(recv_conn_index, n_recv_conn + 1);
-    recv_conn_item = monolis_alloc_I_1d(recv_conn_item, n_recv_edge);
-
-    n_recv_conn = 1;
-    recv_conn_index[1] = 1;
-    for(i = 0; i < n_recv_edge - 1; i++) {
-      if(recv_edge[2*i] != recv_edge[2*(i+1)]) {
-        n_recv_conn++;
-        recv_conn_index[n_recv_conn] = recv_conn_index[n_recv_conn - 1] + 1;
-      } else {
-        recv_conn_index[n_recv_conn]++;
-      }
-    }
-
-    for(i = 0; i < n_recv_edge; i++) {
-      recv_conn_item[i] = recv_edge[2*i + 1];
-    }
-  } else {
-    n_recv_conn = 0;
-    recv_conn_index = monolis_alloc_I_1d(recv_conn_index, 1);
-    recv_conn_item = monolis_alloc_I_1d(recv_conn_item, 1);
-  }
-
-  /* graph_temp にグローバルIDのまま結合 */
-  graph_temp.n_vertex = conn_graph_org->n_vertex + n_recv_conn;
-
-  graph_temp.vertex_id = monolis_alloc_I_1d(graph_temp.vertex_id, graph_temp.n_vertex);
-  graph_temp.index = monolis_alloc_I_1d(graph_temp.index, graph_temp.n_vertex + 1);
-  graph_temp.item = monolis_alloc_I_1d(graph_temp.item, n_send_edge + n_recv_edge);
-
-  /* conn_graph_org セクション */
-  for(i = 0; i < conn_graph_org->n_vertex; i++) {
-    graph_temp.vertex_id[i] = conn_graph_org->vertex_id[i];
-  }
-
-  for(i = 0; i <= conn_graph_org->n_vertex; i++) {
-    graph_temp.index[i] = conn_graph_org->index[i];
-  }
-
-  for(i = 0; i < n_send_edge; i++) {
-    in = conn_graph_org->item[i] - 1; /* 0-based indexing */
-    graph_temp.item[i] = nodal_graph_org->vertex_id[in];
-  }
-
-  /* recv_conn セクション */
-  for(i = conn_graph_org->n_vertex; i < graph_temp.n_vertex; i++) {
-    graph_temp.vertex_id[i] = recv_global_id[i - conn_graph_org->n_vertex];
-  }
-
-  for(i = conn_graph_org->n_vertex; i < graph_temp.n_vertex; i++) {
-    graph_temp.index[i + 1] = recv_conn_index[i - conn_graph_org->n_vertex + 1] + graph_temp.index[conn_graph_org->n_vertex];
-  }
-
-  for(i = n_send_edge; i < n_send_edge + n_recv_edge; i++) {
-    graph_temp.item[i] = recv_conn_item[i - n_send_edge];
-  }
-
-  /* recv_conn 中の重複削除 */
-  global_conn_id_tmp = monolis_alloc_I_1d(global_conn_id_tmp, conn_graph_org->n_vertex);
-  for(i = 0; i < conn_graph_org->n_vertex; i++) {
-    global_conn_id_tmp[i] = conn_graph_org->vertex_id[i];
-  }
-  monolis_qsort_I_1d(global_conn_id_tmp, conn_graph_org->n_vertex, 1, conn_graph_org->n_vertex);
-
-  recv_global_id_tmp = monolis_alloc_I_1d(recv_global_id_tmp, n_recv_conn);
-  for(i = 0; i < n_recv_conn; i++) {
-    recv_global_id_tmp[i] = recv_global_id[i];
-  }
-  monolis_qsort_I_1d(recv_global_id_tmp, n_recv_conn, 1, n_recv_conn);
-  
-  recv_global_id_used = monolis_alloc_I_1d(recv_global_id_used, n_recv_conn);
-  for(i = 0; i < n_recv_conn; i++) {
-    recv_global_id_used[i] = 0;
-  }
-
-  is_dup = monolis_alloc_I_1d(is_dup, graph_temp.n_vertex);
-  for(i = 0; i < graph_temp.n_vertex; i++) {
-    is_dup[i] = 0;
-  }
-
-  for(i = conn_graph_org->n_vertex; i < graph_temp.n_vertex; i++) {
-    in = graph_temp.vertex_id[i];
-    monolis_bsearch_I(global_conn_id_tmp, conn_graph_org->n_vertex, 1, conn_graph_org->n_vertex, in, &id1);
-    monolis_bsearch_I(recv_global_id_tmp, n_recv_conn, 1, n_recv_conn, in, &id2);
-    if(id2 != -1) {
-      recv_global_id_used[id2 - 1]++; /* 1-based to 0-based */
-    }
-    if(id1 != -1 || (id2 != -1 && recv_global_id_used[id2 - 1] > 1)) {
-      is_dup[i] = 1;
-    }
-  }
-  monolis_dealloc_I_1d(&global_conn_id_tmp);
-
-  /* 検索用配列の作成（nodal_graph_new のグローバル節点id） */
-  global_conn_id_tmp = monolis_alloc_I_1d(global_conn_id_tmp, nodal_graph_new->n_vertex);
-  for(i = 0; i < nodal_graph_new->n_vertex; i++) {
-    global_conn_id_tmp[i] = nodal_graph_new->vertex_id[i];
-  }
-  monolis_qsort_I_1d(global_conn_id_tmp, nodal_graph_new->n_vertex, 1, nodal_graph_new->n_vertex);
-
-  /* マージするconn数の取得 */
-  is_merge_edge = monolis_alloc_I_1d(is_merge_edge, graph_temp.n_vertex);
-  for(i = 0; i < graph_temp.n_vertex; i++) {
-    is_merge_edge[i] = 0;
-  }
-
-  for(i = 0; i < graph_temp.n_vertex; i++) {
-    if(is_dup[i] == 1) continue;
-    jS = graph_temp.index[i];
-    jE = graph_temp.index[i + 1];
-    is_merge_edge[i] = 1;
-    for(j = jS; j < jE; j++) {
-      i1 = graph_temp.item[j];
-      monolis_bsearch_I(global_conn_id_tmp, nodal_graph_new->n_vertex, 1, nodal_graph_new->n_vertex, i1, &id1);
-      if(id1 == -1) {
-        is_merge_edge[i] = 0;
+      in = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      jn = dlb_node->old.vertex_domain_id[in];
+      if(jn == my_rank) {
+        is_stay = true;
         break;
       }
     }
-  }
-
-  n_merge_edge = 0;
-  n_item = 0;
-  for(i = 0; i < graph_temp.n_vertex; i++) {
-    if(is_merge_edge[i] == 1) {
-      n_merge_edge++;
-      n_item += graph_temp.index[i + 1] - graph_temp.index[i];
+    
+    if(is_stay) {
+      is_stay_conn[i] = true;
+      n_stay++;
     }
   }
 
-  /* conn_graph_new の作成 */
-  conn_graph_new->n_vertex = n_merge_edge;
-  conn_graph_new->vertex_id = monolis_alloc_I_1d(conn_graph_new->vertex_id, conn_graph_new->n_vertex);
-  conn_graph_new->index = monolis_alloc_I_1d(conn_graph_new->index, conn_graph_new->n_vertex + 1);
-  conn_graph_new->item = monolis_alloc_I_1d(conn_graph_new->item, n_item);
+  /* 条件 (2) (3) による要素の判定 */
+  for(i = 0; i < comm_size; i++) {
+    if(my_rank == i) continue;
 
-  /* インデックスの初期化 */
-  conn_graph_new->index[0] = 0;
+    /* 各領域番号に送る要素数を格納 */
+    update_db[i].is_send_node = monolis_alloc_I_1d(update_db[i].is_send_node, graph->n_vertex);
+    gedatsu_dlb_get_move_connectivity(graph, &update_db[i].n_send_node, update_db[i].is_send_node,
+      domain_id_org, dlb_node->old.vertex_domain_id, my_rank, i);
+  }
+
+  /* 送信計算要素の全体の送信個数取得 */
+  send_n_list = monolis_alloc_I_1d(send_n_list, comm_size);
+  recv_n_list = monolis_alloc_I_1d(recv_n_list, comm_size);
+
+  for(i = 0; i < comm_size; i++) {
+    send_n_list[i] = update_db[i].n_send_node;
+  }
+
+  for(i = 0; i < comm_size; i++) {
+    recv_n_list[i] = send_n_list[i];
+  }
+  monolis_alltoall_I1(comm_size, recv_n_list, com->comm);
+
+  /* COM_internal構造体の初期化 */
+  monolis_com_finalize(&dlb_conn->COM_internal);
+  dlb_conn->COM_internal.comm = com->comm;
+
+  /* send table の作成 */
+  n_item = 0;
+  for(i = 0; i < comm_size; i++) {
+    if(send_n_list[i] != 0) {
+      dlb_conn->COM_internal.send_n_neib++;
+      n_item += send_n_list[i];
+    }
+  }
+
+  gedatsu_dlb_alloc_comm_table(dlb_conn->COM_internal.send_n_neib, n_item,
+    &dlb_conn->COM_internal.send_neib_pe, &dlb_conn->COM_internal.send_index, &dlb_conn->COM_internal.send_item);
 
   in = 0;
-  jn = 0;
-  for(i = 0; i < graph_temp.n_vertex; i++) {
-    jS = graph_temp.index[i];
-    jE = graph_temp.index[i + 1];
-    if(is_merge_edge[i] == 1) {
-      conn_graph_new->vertex_id[in] = graph_temp.vertex_id[i];
-      conn_graph_new->index[in + 1] = conn_graph_new->index[in] + (jE - jS);
-      for(j = jS; j < jE; j++) {
-        conn_graph_new->item[jn] = graph_temp.item[j];
-        jn++;
-      }
+  for(i = 0; i < comm_size; i++) {
+    if(send_n_list[i] != 0) {
+      dlb_conn->COM_internal.send_neib_pe[in] = i;
+      dlb_conn->COM_internal.send_index[in + 1] = dlb_conn->COM_internal.send_index[in] + send_n_list[i];
       in++;
     }
   }
 
-  /* メモリ解放 */
-  monolis_dealloc_I_1d(&graph_temp.vertex_id);
-  monolis_dealloc_I_1d(&graph_temp.index);
-  monolis_dealloc_I_1d(&graph_temp.item);
-  monolis_dealloc_I_1d(&send_edge);
-  monolis_dealloc_I_1d(&recv_edge);
-  monolis_dealloc_I_1d(&recv_conn_index);
-  monolis_dealloc_I_1d(&recv_conn_item);
-  monolis_dealloc_I_1d(&global_conn_id_tmp);
-  monolis_dealloc_I_1d(&recv_global_id_tmp);
-  monolis_dealloc_I_1d(&recv_global_id_used);
-  monolis_dealloc_I_1d(&is_dup);
-  monolis_dealloc_I_1d(&is_merge_edge);
-}
-
-/* オーバーラップ計算点を含む通信するエッジ数の取得 */
-void gedatsu_dlb_get_n_move_connectivity(
-  GEDATSU_GRAPH* graph,
-  int* is_send_nodal_vertex,
-  int* n_send_node,
-  int* is_send_node,
-  int* n_send_edge,
-  int* is_send_edge)
-{
-  int i, j, jS, jE, jn;
-  bool is_move_tmp;
-
-  /* 初期化 */
-  for(i = 0; i < graph->n_vertex; i++) {
-    is_send_node[i] = 0;
-  }
-
-  for(i = 0; i < graph->n_vertex; i++) {
-    jS = graph->index[i];
-    jE = graph->index[i + 1];
-    is_move_tmp = true;
-    for(j = jS; j < jE; j++) {
-      jn = graph->item[j] - 1; /* 0-based indexing */
-      if(is_send_nodal_vertex[jn] == 0) {
-        is_move_tmp = false;
-        break;
+  in = 0;
+  for(i = 0; i < comm_size; i++) {
+    if(update_db[i].n_send_node == 0) continue;
+    for(j = 0; j < graph->n_vertex; j++) {
+      if(update_db[i].is_send_node[j] == 1) {
+        dlb_conn->COM_internal.send_item[in] = j + 1; /* C: 0-origin -> Fortran: 1-origin */
+        in++;
       }
     }
-    if(is_move_tmp) {
-      is_send_node[i] = 1;
+  }
+
+  /* recv table の作成 */
+  n_item = 0;
+  for(i = 0; i < comm_size; i++) {
+    if(recv_n_list[i] != 0) {
+      dlb_conn->COM_internal.recv_n_neib++;
+      n_item += recv_n_list[i];
     }
   }
 
-  *n_send_node = 0;
-  for(i = 0; i < graph->n_vertex; i++) {
-    if(is_send_node[i] == 1) {
-      (*n_send_node)++;
+  gedatsu_dlb_alloc_comm_table(dlb_conn->COM_internal.recv_n_neib, n_item,
+    &dlb_conn->COM_internal.recv_neib_pe, &dlb_conn->COM_internal.recv_index, &dlb_conn->COM_internal.recv_item);
+
+  in = 0;
+  for(i = 0; i < comm_size; i++) {
+    if(recv_n_list[i] != 0) {
+      dlb_conn->COM_internal.recv_neib_pe[in] = i;
+      dlb_conn->COM_internal.recv_index[in + 1] = dlb_conn->COM_internal.recv_index[in] + recv_n_list[i];
+      in++;
     }
   }
 
-  *n_send_edge = 0;
-  for(i = 0; i < graph->index[graph->n_vertex]; i++) {
-    is_send_edge[i] = 0;
+  /* データ送信側で自領域からなくなった成分を詰めるための並べ替え配列 */
+  gedatsu_dlb_create_perm_array_conn(dlb_conn, graph, is_stay_conn);
+
+  monolis_get_sequence_array_I(dlb_conn->COM_internal.recv_item, n_item, n_stay + 1, 1);
+
+  dlb_conn->new.n_internal_vertex = n_stay + n_item;
+  dlb_conn->new.n_vertex = n_stay + n_item;
+
+  /* conn グローバル id アップデート */
+  dlb_conn->new.vertex_id = monolis_alloc_I_1d(dlb_conn->new.vertex_id, dlb_conn->new.n_vertex);
+
+  monolis_SendRecv_I(
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
+    dlb_conn->COM_internal.send_index, dlb_conn->COM_internal.send_item,
+    dlb_conn->COM_internal.recv_index, dlb_conn->COM_internal.recv_item,
+    dlb_conn->old.vertex_id, dlb_conn->new.vertex_id, 1, dlb_conn->COM_internal.comm);
+
+  /* メモリ解放 */
+  for(i = 0; i < comm_size; i++) {
+    if(update_db[i].is_send_node) monolis_dealloc_I_1d(&update_db[i].is_send_node);
+  }
+  free(update_db);
+  monolis_dealloc_I_1d(&domain_id_org);
+  monolis_dealloc_I_1d(&send_n_list);
+  monolis_dealloc_I_1d(&recv_n_list);
+  free(is_stay_conn);
+}
+
+/* データ送信で自領域からなくなった成分を詰めるための並べ替え配列の作成 */
+void gedatsu_dlb_create_perm_array_conn(
+  GEDATSU_DLB* dlb_conn,
+  GEDATSU_GRAPH* graph,
+  bool* is_stay_conn)
+{
+  int i, in_internal;
+
+  dlb_conn->perm = monolis_alloc_I_1d(dlb_conn->perm, graph->n_vertex);
+  for(i = 0; i < graph->n_vertex; i++) {
+    dlb_conn->perm[i] = -1;
   }
 
+  in_internal = 0;
   for(i = 0; i < graph->n_vertex; i++) {
-    if(is_send_node[i] == 0) continue;
-    jS = graph->index[i];
-    jE = graph->index[i + 1];
-    for(j = jS; j < jE; j++) {
-      (*n_send_edge)++;
-      is_send_edge[j] = 1;
+    if(is_stay_conn[i]) {
+      in_internal++;
+      dlb_conn->perm[i] = in_internal; /* Fortran: 1-origin */
     }
   }
 }
 
-/* 更新後のグラフの通信テーブル修正 */
-void gedatsu_dlb_get_conn_graph_comm_table_modify(
-  GEDATSU_DLB* dlb,
+/* 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保） */
+void gedatsu_dlb_update_conn_graph_main(
+  GEDATSU_DLB* dlb_node,
+  GEDATSU_DLB* dlb_conn,
+  GEDATSU_GRAPH* graph_org,
   GEDATSU_GRAPH* graph_new,
-  int* recv_global_id,
   MONOLIS_COM* com)
 {
-  int i, n_recv_node, id, pos, my_rank;
-  int* ids = NULL;
-  int* perm = NULL;
+  GEDATSU_GRAPH graph_tmp;
+  int* send_conn_gid = NULL;
+  int* recv_conn_gid = NULL;
+  int* send_edge_index = NULL;
+  int* recv_edge_index = NULL;
+  int* send_edge_item = NULL;
+  int* recv_edge_item = NULL;
+  int* send_item_dummy = NULL;
+  int* recv_item_dummy = NULL;
+  int* send_n_edge_per_elem = NULL;
+  int* recv_n_edge_per_elem = NULL;
+  int i, j, jS, jE, in, jn, lid, n_remain, n_recv, n_send;
+  int n_send_edge, n_recv_edge, n_total_edge;
 
-  my_rank = monolis_mpi_get_local_my_rank(com->comm);
+  /* graph_tmpの初期化 */
+  graph_tmp.n_vertex = 0;
+  graph_tmp.vertex_id = NULL;
+  graph_tmp.index = NULL;
+  graph_tmp.item = NULL;
 
-  n_recv_node = dlb->COM_node.recv_index[dlb->COM_node.recv_n_neib];
-
-  ids = monolis_alloc_I_1d(ids, graph_new->n_vertex);
-  perm = monolis_alloc_I_1d(perm, graph_new->n_vertex);
-
-  monolis_get_sequence_array_I(perm, graph_new->n_vertex, 1, 1);
-
-  for(i = 0; i < graph_new->n_vertex; i++) {
-    ids[i] = graph_new->vertex_id[i];
+  /* (1) perm 配列から、自領域に残る要素を graph_org からカウント */
+  n_remain = 0;
+  for(i = 0; i < graph_org->n_vertex; i++) {
+    if(dlb_conn->perm[i] != -1) n_remain++;
   }
 
-  monolis_qsort_I_2d(ids, perm, graph_new->n_vertex, 1, graph_new->n_vertex);
+  n_total_edge = 0;
+  for(i = 0; i < graph_org->n_vertex; i++) {
+    if(dlb_conn->perm[i] != -1) {
+      n_total_edge += (graph_org->index[i + 1] - graph_org->index[i]);
+    }
+  }
 
-  for(i = 0; i < n_recv_node; i++) {
-    id = recv_global_id[i];
-    monolis_bsearch_I(ids, graph_new->n_vertex, 1, graph_new->n_vertex, id, &pos);
+  /* (2) dlb_conn->COM_internal の通信テーブルで、要素を送信し、受信した要素情報を graph_tmp に格納 */
+  /* 送信データの準備 */
+  n_send = dlb_conn->COM_internal.send_index[dlb_conn->COM_internal.send_n_neib];
+  send_conn_gid = monolis_alloc_I_1d(send_conn_gid, n_send);
 
-    if(pos == -1) {
-      dlb->COM_node.recv_item[i] = -1;
-    } else {
-      dlb->COM_node.recv_item[i] = perm[pos - 1];
+  /* 送信する要素のグローバルIDを収集 */
+  for(i = 0; i < n_send; i++) {
+    in = dlb_conn->COM_internal.send_item[i] - 1; /* Fortran: 1-origin -> C: 0-origin */
+    send_conn_gid[i] = graph_org->vertex_id[in];
+  }
+
+  /* 送信するエッジ情報の準備 */
+  n_send_edge = 0;
+  for(i = 0; i < n_send; i++) {
+    in = dlb_conn->COM_internal.send_item[i] - 1; /* Fortran: 1-origin -> C: 0-origin */
+    n_send_edge += (graph_org->index[in + 1] - graph_org->index[in]);
+  }
+
+  send_edge_index = monolis_alloc_I_1d(send_edge_index, n_send + 1);
+  send_edge_item = monolis_alloc_I_1d(send_edge_item, n_send_edge);
+
+  send_edge_index[0] = 0;
+  jn = 0;
+  for(i = 0; i < n_send; i++) {
+    in = dlb_conn->COM_internal.send_item[i] - 1; /* Fortran: 1-origin -> C: 0-origin */
+    jS = graph_org->index[in];
+    jE = graph_org->index[in + 1];
+
+    for(j = jS; j < jE; j++) {
+      lid = graph_org->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      send_edge_item[jn] = dlb_node->gid[lid];
+      jn++;
+    }
+    send_edge_index[i + 1] = jn;
+  }
+
+  /* 受信データの準備 */
+  n_recv = dlb_conn->COM_internal.recv_index[dlb_conn->COM_internal.recv_n_neib];
+  recv_conn_gid = monolis_alloc_I_1d(recv_conn_gid, n_recv);
+
+  /* ダミーの send_item と recv_item を作成（1から連番） */
+  send_item_dummy = monolis_alloc_I_1d(send_item_dummy, n_send);
+  recv_item_dummy = monolis_alloc_I_1d(recv_item_dummy, n_recv);
+  monolis_get_sequence_array_I(send_item_dummy, n_send, 1, 1);
+  monolis_get_sequence_array_I(recv_item_dummy, n_recv, 1, 1);
+
+  /* 要素のグローバルIDを受信 */
+  monolis_SendRecv_I(
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
+    dlb_conn->COM_internal.send_index, send_item_dummy,
+    dlb_conn->COM_internal.recv_index, recv_item_dummy,
+    send_conn_gid, recv_conn_gid, 1, com->comm);
+
+  /* 各要素のエッジ数（節点数）を計算して配列に格納 */
+  send_n_edge_per_elem = monolis_alloc_I_1d(send_n_edge_per_elem, n_send);
+  recv_n_edge_per_elem = monolis_alloc_I_1d(recv_n_edge_per_elem, n_recv);
+
+  for(i = 0; i < n_send; i++) {
+    send_n_edge_per_elem[i] = send_edge_index[i + 1] - send_edge_index[i];
+  }
+
+  /* 各要素のエッジ数情報を送信 */
+  monolis_SendRecv_I(
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
+    dlb_conn->COM_internal.send_index, send_item_dummy,
+    dlb_conn->COM_internal.recv_index, recv_item_dummy,
+    send_n_edge_per_elem, recv_n_edge_per_elem, 1, com->comm);
+
+  /* 受信側のindex配列を構築 */
+  recv_edge_index = monolis_alloc_I_1d(recv_edge_index, n_recv + 1);
+  recv_edge_index[0] = 0;
+  for(i = 0; i < n_recv; i++) {
+    recv_edge_index[i + 1] = recv_edge_index[i] + recv_n_edge_per_elem[i];
+  }
+
+  /* 受信するエッジの総数を計算 */
+  n_recv_edge = recv_edge_index[n_recv];
+
+  /* エッジの item 配列を受信（可変長） */
+  recv_edge_item = monolis_alloc_I_1d(recv_edge_item, n_recv_edge);
+  monolis_SendRecv_V_I(
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
+    dlb_conn->COM_internal.send_index, send_item_dummy,
+    dlb_conn->COM_internal.recv_index, recv_item_dummy,
+    send_edge_item, recv_edge_item, send_edge_index, recv_edge_index, com->comm);
+
+  /* graph_tmp に受信データを格納 */
+  graph_tmp.n_vertex = n_recv;
+  graph_tmp.vertex_id = monolis_alloc_I_1d(graph_tmp.vertex_id, n_recv);
+  graph_tmp.index = monolis_alloc_I_1d(graph_tmp.index, n_recv + 1);
+  graph_tmp.item = monolis_alloc_I_1d(graph_tmp.item, n_recv_edge);
+
+  for(i = 0; i < n_recv; i++) {
+    graph_tmp.vertex_id[i] = recv_conn_gid[i];
+  }
+  for(i = 0; i <= n_recv; i++) {
+    graph_tmp.index[i] = recv_edge_index[i];
+  }
+  for(i = 0; i < n_recv_edge; i++) {
+    graph_tmp.item[i] = recv_edge_item[i];
+  }
+
+  /* (3) graph_new に graph_tmp を足す（グローバル節点番号） */
+  graph_new->n_vertex = n_remain + n_recv;
+  n_total_edge = n_total_edge + n_recv_edge;
+
+  graph_new->vertex_id = monolis_alloc_I_1d(graph_new->vertex_id, graph_new->n_vertex);
+  graph_new->index = monolis_alloc_I_1d(graph_new->index, graph_new->n_vertex + 1);
+  graph_new->item = monolis_alloc_I_1d(graph_new->item, n_total_edge);
+
+  /* 残る要素をコピー */
+  in = 0;
+  jn = 0;
+  graph_new->index[0] = 0;
+  for(i = 0; i < graph_org->n_vertex; i++) {
+    if(dlb_conn->perm[i] == -1) continue;
+    
+    graph_new->vertex_id[in] = graph_org->vertex_id[i];
+
+    jS = graph_org->index[i];
+    jE = graph_org->index[i + 1];
+    for(j = jS; j < jE; j++) {
+      lid = graph_org->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      graph_new->item[jn] = dlb_node->gid[lid];
+      jn++;
+    }
+    in++;
+    graph_new->index[in] = jn;
+  }
+
+  /* 受信した要素を追加 */
+  for(i = 0; i < n_recv; i++) {
+    graph_new->vertex_id[in] = graph_tmp.vertex_id[i];
+
+    jS = graph_tmp.index[i];
+    jE = graph_tmp.index[i + 1];
+    for(j = jS; j < jE; j++) {
+      graph_new->item[jn] = graph_tmp.item[j];
+      jn++;
+    }
+    in++;
+    graph_new->index[in] = jn;
+  }
+
+  /* (4) graph_new の item をグローバル節点番号からローカル節点番号に変換 */
+  gedatsu_dlb_convert_conn_gid_to_lid(dlb_node, graph_new);
+
+  /* メモリ解放 */
+  monolis_dealloc_I_1d(&send_conn_gid);
+  monolis_dealloc_I_1d(&recv_conn_gid);
+  monolis_dealloc_I_1d(&send_edge_index);
+  monolis_dealloc_I_1d(&recv_edge_index);
+  monolis_dealloc_I_1d(&send_edge_item);
+  monolis_dealloc_I_1d(&recv_edge_item);
+  monolis_dealloc_I_1d(&send_item_dummy);
+  monolis_dealloc_I_1d(&recv_item_dummy);
+  monolis_dealloc_I_1d(&send_n_edge_per_elem);
+  monolis_dealloc_I_1d(&recv_n_edge_per_elem);
+  if(graph_tmp.vertex_id) monolis_dealloc_I_1d(&graph_tmp.vertex_id);
+  if(graph_tmp.index) monolis_dealloc_I_1d(&graph_tmp.index);
+  if(graph_tmp.item) monolis_dealloc_I_1d(&graph_tmp.item);
+}
+
+/* 付随グラフのitem配列をグローバルIDからローカルIDに変換 */
+void gedatsu_dlb_convert_conn_gid_to_lid(
+  GEDATSU_DLB* dlb_node,
+  GEDATSU_GRAPH* graph)
+{
+  int* sorted_gid = NULL;
+  int* perm = NULL;
+  int i, j, jS, jE, gid, lid;
+
+  /* 節点のグローバルIDをソートして検索用配列を作成 */
+  sorted_gid = monolis_alloc_I_1d(sorted_gid, dlb_node->new.n_vertex);
+  perm = monolis_alloc_I_1d(perm, dlb_node->new.n_vertex);
+
+  for(i = 0; i < dlb_node->new.n_vertex; i++) {
+    sorted_gid[i] = dlb_node->new.vertex_id[i];
+  }
+  monolis_get_sequence_array_I(perm, dlb_node->new.n_vertex, 1, 1);
+  monolis_qsort_I_2d(sorted_gid, perm, dlb_node->new.n_vertex, 1, dlb_node->new.n_vertex);
+
+  /* 付随グラフの各エッジについてグローバルIDをローカルIDに変換 */
+  for(i = 0; i < graph->n_vertex; i++) {
+    jS = graph->index[i];
+    jE = graph->index[i + 1];
+
+    for(j = jS; j < jE; j++) {
+      gid = graph->item[j];
+
+      /* バイナリサーチでグローバルIDに対応するローカルIDを検索 */
+      monolis_bsearch_I(sorted_gid, dlb_node->new.n_vertex, 1, dlb_node->new.n_vertex, gid, &lid);
+
+      if(lid != -1) {
+        graph->item[j] = perm[lid - 1]; /* Fortran: 1-origin -> C: 0-origin, but store as 1-origin */
+      } else {
+        printf("ERROR: gedatsu_dlb_convert_conn_gid_to_lid\n");
+        printf("Global ID not found: %d\n", gid);
+        exit(1);
+      }
     }
   }
 
   /* メモリ解放 */
-  monolis_dealloc_I_1d(&ids);
+  monolis_dealloc_I_1d(&sorted_gid);
   monolis_dealloc_I_1d(&perm);
+}
+
+/* 送信する付随グラフ要素の判定 */
+void gedatsu_dlb_get_move_connectivity(
+  GEDATSU_GRAPH* graph,
+  int* n_send_conn,
+  int* is_send_conn,
+  int* domain_id_org,
+  int* domain_id_new,
+  int my_rank,
+  int did)
+{
+  int i, j, jS, jE, jn;
+  bool is_all_in_bf, is_move;
+
+  /* is_send_connを初期化 */
+  for(i = 0; i < graph->n_vertex; i++) {
+    is_send_conn[i] = 0;
+  }
+
+  for(i = 0; i < graph->n_vertex; i++) {
+    jS = graph->index[i];
+    jE = graph->index[i + 1];
+    is_move = false;
+    is_all_in_bf = true;
+    
+    for(j = jS; j < jE; j++) {
+      jn = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      if(domain_id_new[jn] == did) is_move = true;
+      if(domain_id_org[jn] != my_rank) is_all_in_bf = false;
+    }
+    
+    if(is_move && is_all_in_bf) is_send_conn[i] = 1;
+  }
+
+  *n_send_conn = 0;
+  for(i = 0; i < graph->n_vertex; i++) {
+    if(is_send_conn[i] == 1) (*n_send_conn)++;
+  }
 }
