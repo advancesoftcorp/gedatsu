@@ -25,8 +25,8 @@ void gedatsu_repart_graph_parmetis_with_weight(
   int* vtxdist,
   int* index,
   int* item,
-  int** node_wgt,
-  int** edge_wgt,
+  int* node_wgt,
+  int* edge_wgt,
   int n_part,
   int* part_id,
   int comm)

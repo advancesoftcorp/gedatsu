@@ -44,10 +44,8 @@ void gedatsu_graph_repartition(
 void gedatsu_graph_repartition_with_weight(
   GEDATSU_GRAPH* graph,
   MONOLIS_COM* com,
-  int n_node_wgt,
-  int** node_wgt,
-  int n_edge_wgt,
-  int** edge_wgt)
+  int* node_wgt,
+  int* edge_wgt)
 {
   int n_part;
   int* vertex_id = NULL;
