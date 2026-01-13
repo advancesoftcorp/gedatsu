@@ -24,13 +24,13 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
 
 /**
  * @brief 元の領域番号の取得
- * @param[in] n 配列長さ
+ * @param[in] graph グラフ構造体
  * @param[in] com COM 構造体
  * @param[out] domain_id_org 元の領域番号
  * @ingroup dlb
  */
 void gedatsu_dlb_get_domain_id_org(
-  int n,
+  GEDATSU_GRAPH* graph,
   MONOLIS_COM* com,
   int** domain_id_org);
 

@@ -1,6 +1,6 @@
 #include <stdlib.h>
 #include <stdbool.h>
-#include "dlb_comm_nodal_c.h"
+#include "gedatsu_dlb_comm_nodal_c.h"
 #include "monolis_utils.h"
 
 /* 動的負荷分散のための通信テーブル作成（節点グラフ） */
@@ -91,7 +91,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
     if(update_db[i].n_send_node == 0) continue;
     for(j = 0; j < graph->n_vertex; j++) {
       if(update_db[i].is_send_node[j] == 1) {
-        dlb->COM_internal.send_item[in] = j + 1; /* C: 0-origin -> Fortran: 1-origin */
+        dlb->COM_internal.send_item[in] = j;
         in++;
       }
     }
@@ -197,8 +197,9 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
     recv_displs[i] = recv_displs[i-1] + recv_n_list[i-1];
   }
 
-  monolis_alltoall_V_I(send_gid, send_n_list, send_displs,
-    all_overlap_gid, recv_n_list, recv_displs, com->comm);
+  monolis_alltoall_V_I(comm_size, 
+    send_displs[comm_size-1], send_gid, send_n_list, send_displs,
+    recv_displs[comm_size-1], all_overlap_gid, recv_n_list, recv_displs, com->comm);
 
   /* ソートして重複を除去 */
   monolis_qsort_I_1d(all_overlap_gid, n_item, 1, n_item);
@@ -223,18 +224,19 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   for(i = 0; i < dlb->old.n_vertex; i++) {
     if(dlb->old.vertex_domain_id[i] == my_rank) {
       dlb->new.vertex_id[in] = dlb->old.vertex_id[i];
-      dlb->perm[i] = in + 1; /* C: 0-origin -> Fortran: 1-origin */
+      dlb->perm[i] = in;
       in++;
     }
   }
 
   /* 条件 (2) */
-  monolis_SendRecv_I(
-    dlb->COM_internal.send_n_neib, dlb->COM_internal.send_neib_pe,
-    dlb->COM_internal.recv_n_neib, dlb->COM_internal.recv_neib_pe,
-    dlb->COM_internal.send_index, dlb->COM_internal.send_item,
-    dlb->COM_internal.recv_index, dlb->COM_internal.recv_item,
-    dlb->old.vertex_id, dlb->new.vertex_id, 1, dlb->COM_internal.comm);
+  monolis_SendRecv_I_c_main(
+    dlb->old.n_vertex, dlb->new.n_vertex, 1, 
+    dlb->old.vertex_id, dlb->new.vertex_id, dlb->COM_internal.comm,
+    dlb->COM_internal.recv_n_neib, dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
+    dlb->COM_internal.recv_neib_pe, dlb->COM_internal.recv_index, dlb->COM_internal.recv_item,
+    dlb->COM_internal.send_n_neib, dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
+    dlb->COM_internal.send_neib_pe, dlb->COM_internal.send_index, dlb->COM_internal.send_item);
 
   /* 条件 (3) */
   in = dlb->new.n_internal_vertex;
@@ -317,7 +319,7 @@ void gedatsu_dlb_get_move_internal_vertex(
     jS = graph->index[i];
     jE = graph->index[i + 1];
     for(j = jS; j < jE; j++) {
-      in = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      in = graph->item[j];
       is_external_neib[in] = true;
     }
   }
@@ -363,7 +365,7 @@ void gedatsu_dlb_get_move_overlap_vertex(
     jS = graph->index[i];
     jE = graph->index[i + 1];
     for(j = jS; j < jE; j++) {
-      in = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      in = graph->item[j];
       is_external_neib[in] = true;
     }
   }
@@ -373,7 +375,7 @@ void gedatsu_dlb_get_move_overlap_vertex(
     jS = graph->index[i];
     jE = graph->index[i + 1];
     for(j = jS; j < jE; j++) {
-      in = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      in = graph->item[j];
       is_internal_neib[in] = true;
     }
   }
@@ -411,7 +413,7 @@ void gedatsu_dlb_get_stay_overlap_vertex(
     jS = graph->index[i];
     jE = graph->index[i + 1];
     for(j = jS; j < jE; j++) {
-      jn = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      jn = graph->item[j];
       if(graph->vertex_domain_id[jn] != my_rank) {
         (*is_stay)[jn] = 1;
       }
@@ -433,12 +435,12 @@ void gedatsu_dlb_alloc_comm_table(
   int** item)
 {
   if(n_neib == 0) {
-    *neib_pe = monolis_palloc_I_1d(*neib_pe, 1);
-    *index = monolis_palloc_I_1d(*index, 2);
-    *item = monolis_palloc_I_1d(*item, 1);
+    *neib_pe = monolis_alloc_I_1d(*neib_pe, 1);
+    *index = monolis_alloc_I_1d(*index, 2);
+    *item = monolis_alloc_I_1d(*item, 1);
   } else {
-    *neib_pe = monolis_palloc_I_1d(*neib_pe, n_neib);
-    *index = monolis_palloc_I_1d(*index, n_neib + 1);
-    *item = monolis_palloc_I_1d(*item, n_item);
+    *neib_pe = monolis_alloc_I_1d(*neib_pe, n_neib);
+    *index = monolis_alloc_I_1d(*index, n_neib + 1);
+    *item = monolis_alloc_I_1d(*item, n_item);
   }
 }

@@ -1,7 +1,7 @@
 #include <stdlib.h>
 #include <stdbool.h>
-#include "dlb_comm_conn_c.h"
-#include "dlb_comm_nodal_c.h"
+#include "gedatsu_dlb_comm_conn_c.h"
+#include "gedatsu_dlb_comm_nodal_c.h"
 #include "monolis_utils.h"
 
 /* 動的負荷分散のための通信テーブル作成（付随グラフ） */
@@ -33,7 +33,14 @@ void gedatsu_dlb_get_conn_graph_comm_table(
   }
 
   is_stay_conn = (bool*)calloc(dlb_conn->old.n_vertex, sizeof(bool));
-  gedatsu_dlb_get_domain_id_org(dlb_node->old.n_vertex, com, &domain_id_org);
+  
+  /* dlb_nodeからダミーのGEDATSU_GRAPHを作成するか、直接n_vertexを使用する */
+  domain_id_org = monolis_alloc_I_1d(domain_id_org, dlb_node->old.n_vertex);
+  my_rank = monolis_mpi_get_local_my_rank(com->comm);
+  for(i = 0; i < dlb_node->old.n_vertex; i++) {
+    domain_id_org[i] = my_rank;
+  }
+  monolis_update_vertex_domain_id(domain_id_org, dlb_node->old.n_vertex, com);
 
   /* 条件 (1) による要素の判定 */
   n_stay = 0;
@@ -148,12 +155,13 @@ void gedatsu_dlb_get_conn_graph_comm_table(
   /* conn グローバル id アップデート */
   dlb_conn->new.vertex_id = monolis_alloc_I_1d(dlb_conn->new.vertex_id, dlb_conn->new.n_vertex);
 
-  monolis_SendRecv_I(
-    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
-    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
-    dlb_conn->COM_internal.send_index, dlb_conn->COM_internal.send_item,
-    dlb_conn->COM_internal.recv_index, dlb_conn->COM_internal.recv_item,
-    dlb_conn->old.vertex_id, dlb_conn->new.vertex_id, 1, dlb_conn->COM_internal.comm);
+  monolis_SendRecv_I_c_main(
+    dlb_conn->old.n_vertex, dlb_conn->new.n_vertex, 1, 
+    dlb_conn->old.vertex_id, dlb_conn->new.vertex_id, dlb_conn->COM_internal.comm,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_index[dlb_conn->COM_internal.recv_n_neib],
+    dlb_conn->COM_internal.recv_neib_pe, dlb_conn->COM_internal.recv_index, dlb_conn->COM_internal.recv_item,
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_index[dlb_conn->COM_internal.send_n_neib],
+    dlb_conn->COM_internal.send_neib_pe, dlb_conn->COM_internal.send_index, dlb_conn->COM_internal.send_item);
 
   /* メモリ解放 */
   for(i = 0; i < comm_size; i++) {
@@ -276,12 +284,13 @@ void gedatsu_dlb_update_conn_graph_main(
   monolis_get_sequence_array_I(recv_item_dummy, n_recv, 1, 1);
 
   /* 要素のグローバルIDを受信 */
-  monolis_SendRecv_I(
-    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
-    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
-    dlb_conn->COM_internal.send_index, send_item_dummy,
-    dlb_conn->COM_internal.recv_index, recv_item_dummy,
-    send_conn_gid, recv_conn_gid, 1, com->comm);
+  monolis_SendRecv_I_c_main(
+    n_send, n_recv, 1, 
+    send_conn_gid, recv_conn_gid, dlb_conn->COM_internal.comm,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_index[dlb_conn->COM_internal.recv_n_neib],
+    dlb_conn->COM_internal.recv_neib_pe, dlb_conn->COM_internal.recv_index, recv_item_dummy,
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_index[dlb_conn->COM_internal.send_n_neib],
+    dlb_conn->COM_internal.send_neib_pe, dlb_conn->COM_internal.send_index, send_item_dummy);
 
   /* 各要素のエッジ数（節点数）を計算して配列に格納 */
   send_n_edge_per_elem = monolis_alloc_I_1d(send_n_edge_per_elem, n_send);
@@ -292,12 +301,13 @@ void gedatsu_dlb_update_conn_graph_main(
   }
 
   /* 各要素のエッジ数情報を送信 */
-  monolis_SendRecv_I(
-    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
-    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
-    dlb_conn->COM_internal.send_index, send_item_dummy,
-    dlb_conn->COM_internal.recv_index, recv_item_dummy,
-    send_n_edge_per_elem, recv_n_edge_per_elem, 1, com->comm);
+  monolis_SendRecv_I_c_main(
+    n_send, n_recv, 1, 
+    send_n_edge_per_elem, recv_n_edge_per_elem, dlb_conn->COM_internal.comm,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_index[dlb_conn->COM_internal.recv_n_neib],
+    dlb_conn->COM_internal.recv_neib_pe, dlb_conn->COM_internal.recv_index, recv_item_dummy,
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_index[dlb_conn->COM_internal.send_n_neib],
+    dlb_conn->COM_internal.send_neib_pe, dlb_conn->COM_internal.send_index, send_item_dummy);
 
   /* 受信側のindex配列を構築 */
   recv_edge_index = monolis_alloc_I_1d(recv_edge_index, n_recv + 1);
@@ -311,12 +321,14 @@ void gedatsu_dlb_update_conn_graph_main(
 
   /* エッジの item 配列を受信（可変長） */
   recv_edge_item = monolis_alloc_I_1d(recv_edge_item, n_recv_edge);
-  monolis_SendRecv_V_I(
-    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_neib_pe,
-    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_neib_pe,
-    dlb_conn->COM_internal.send_index, send_item_dummy,
-    dlb_conn->COM_internal.recv_index, recv_item_dummy,
-    send_edge_item, recv_edge_item, send_edge_index, recv_edge_index, com->comm);
+  monolis_SendRecv_V_I_c_main(
+    n_send_edge, send_edge_item, n_recv_edge, recv_edge_item, 
+    n_send + 1, send_edge_index, n_recv + 1, recv_edge_index,
+    dlb_conn->COM_internal.comm,
+    dlb_conn->COM_internal.recv_n_neib, dlb_conn->COM_internal.recv_index[dlb_conn->COM_internal.recv_n_neib],
+    dlb_conn->COM_internal.recv_neib_pe, dlb_conn->COM_internal.recv_index, recv_item_dummy,
+    dlb_conn->COM_internal.send_n_neib, dlb_conn->COM_internal.send_index[dlb_conn->COM_internal.send_n_neib],
+    dlb_conn->COM_internal.send_neib_pe, dlb_conn->COM_internal.send_index, send_item_dummy);
 
   /* graph_tmp に受信データを格納 */
   graph_tmp.n_vertex = n_recv;
@@ -465,7 +477,7 @@ void gedatsu_dlb_get_move_connectivity(
     is_all_in_bf = true;
     
     for(j = jS; j < jE; j++) {
-      jn = graph->item[j] - 1; /* Fortran: 1-origin -> C: 0-origin */
+      jn = graph->item[j]; /* Fortran: 1-origin -> C: 0-origin */
       if(domain_id_new[jn] == did) is_move = true;
       if(domain_id_org[jn] != my_rank) is_all_in_bf = false;
     }

@@ -1,18 +1,18 @@
 #include <stdlib.h>
 #include <complex.h>
-#include "dlb_handler_c.h"
 #include "gedatsu_graph_repart_c.h"
-#include "dlb_comm_nodal_c.h"
-#include "dlb_comm_conn_c.h"
+#include "gedatsu_dlb_handler_c.h"
+#include "gedatsu_dlb_comm_nodal_c.h"
+#include "gedatsu_dlb_comm_conn_c.h"
 #include "monolis_utils.h"
 
 /* 動的負荷分散のための事前分析 */
 void gedatsu_dlb_analysis_with_weight(
   GEDATSU_DLB* dlb,
   GEDATSU_GRAPH* graph_node,
+  MONOLIS_COM* com,
   int** node_wgt,
-  int** edge_wgt,
-  MONOLIS_COM* com)
+  int** edge_wgt)
 {
   int comm_size;
   
@@ -25,7 +25,7 @@ void gedatsu_dlb_analysis_with_weight(
     graph_node->n_internal_vertex = graph_node->n_vertex;
   }
 
-  gedatsu_graph_repartition_with_weight(graph_node, com, node_wgt, edge_wgt);
+  gedatsu_graph_repartition_with_weight(graph_node, com, n_node_wgt, node_wgt, n_edge_wgt, edge_wgt);
 
   dlb->old.vertex_domain_id = monolis_alloc_I_1d(dlb->old.vertex_domain_id, graph_node->n_vertex);
   
@@ -98,13 +98,14 @@ void gedatsu_dlb_update_communicator(
 
 /* 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保） */
 void gedatsu_dlb_update_connectivity_graph(
-  GEDATSU_DLB* dlb_node,
-  GEDATSU_DLB* dlb_conn,
-  GEDATSU_GRAPH* graph_org,
-  GEDATSU_GRAPH* graph_new,
-  MONOLIS_COM* com)
+  GEDATSU_DLB* dlb,
+  GEDATSU_GRAPH* nodal_graph_org,
+  GEDATSU_GRAPH* nodal_graph_new,
+  GEDATSU_GRAPH* conn_graph_org,
+  MONOLIS_COM* com,
+  GEDATSU_GRAPH* conn_graph_new)
 {
-  gedatsu_dlb_update_conn_graph_main(dlb_node, dlb_conn, graph_org, graph_new, com);
+  gedatsu_dlb_update_conn_graph_main(dlb, dlb, nodal_graph_org, nodal_graph_new, com);
 }
 
 /* 負荷分散：1次元整数配列のアップデート（配列のメモリ再確保） */
@@ -137,7 +138,7 @@ void gedatsu_dlb_update_I_1d(
     var_org, var_new, ndof,
     dlb->COM_internal.comm);
 
-  monolis_mpi_update_I(&dlb->COM_overlap, ndof, var_new, &tcomm);
+  monolis_mpi_update_I(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
 }
 
 /* 負荷分散：1次元実数配列のアップデート（配列のメモリ再確保） */
@@ -170,7 +171,7 @@ void gedatsu_dlb_update_R_1d(
     var_org, var_new, ndof,
     dlb->COM_internal.comm);
 
-  monolis_mpi_update_R(&dlb->COM_overlap, ndof, var_new, &tcomm);
+  monolis_mpi_update_R(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
 }
 
 /* 負荷分散：1次元複素数配列のアップデート（配列のメモリ再確保） */
@@ -203,5 +204,5 @@ void gedatsu_dlb_update_C_1d(
     var_org, var_new, ndof,
     dlb->COM_internal.comm);
 
-  monolis_mpi_update_C(&dlb->COM_overlap, ndof, var_new, &tcomm);
+  monolis_mpi_update_C(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
 }
