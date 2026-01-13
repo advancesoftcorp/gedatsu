@@ -192,6 +192,55 @@ contains
   end subroutine gedatsu_dlb_update_I_1d
 
   !> @ingroup group_dlb
+  !> 負荷分散：1 次元整数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ）
+  subroutine gedatsu_dlb_update_V_I_1d(dlb, &
+    n_dof_list_in, n_dof_list_out, var_org, var_new)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb
+    !> [in] 1 節点あたりの自由度リスト
+    integer(kint) :: n_dof_list_in(:)
+    !> [in] 1 節点あたりの自由度リスト
+    integer(kint) :: n_dof_list_out(:)
+    !> [in,out] アップデート前の配列
+    integer(kint) :: var_org(:)
+    !> [in,out] アップデート後の配列
+    integer(kint) :: var_new(:)
+    integer(kint) :: i, in, j
+    real(kdouble) :: tcomm
+    integer(kint), allocatable :: temp_1(:)
+    integer(kint), allocatable :: temp_2(:)
+
+    call monolis_alloc_I_1d(temp_1, dlb%old%n_vertex + 1)
+    call monolis_alloc_I_1d(temp_2, dlb%new%n_vertex + 1)
+    call monolis_get_ndof_index_from_ndof_list(dlb%old%n_vertex, n_dof_list_in, temp_1)
+    call monolis_get_ndof_index_from_ndof_list(dlb%new%n_vertex, n_dof_list_out, temp_2)
+
+    do i = 1, dlb%old%n_vertex
+      in = dlb%perm(i)
+      if(in == -1) cycle
+      do j = 1, n_dof_list_in(i)
+        var_new(temp_1(in) + j) = var_org(temp_2(i) + j)
+      enddo
+    enddo
+
+    call monolis_SendRecv_V_I( &
+      dlb%COM_internal%send_n_neib, &
+      dlb%COM_internal%send_neib_pe, &
+      dlb%COM_internal%recv_n_neib, &
+      dlb%COM_internal%recv_neib_pe, &
+      dlb%COM_internal%send_index, &
+      dlb%COM_internal%send_item, &
+      dlb%COM_internal%recv_index, &
+      dlb%COM_internal%recv_item, &
+      var_org, var_new, temp_1, temp_2, &
+      dlb%COM_internal%comm)
+
+    call monolis_mpi_update_V_I( &
+      dlb%COM_overlap, dlb%new%n_vertex, temp_2, var_new, tcomm)
+  end subroutine gedatsu_dlb_update_V_I_1d
+
+  !> @ingroup group_dlb
   !> 負荷分散：1 次元実数配列のアップデート（配列のメモリ再確保）
   subroutine gedatsu_dlb_update_R_1d(dlb, ndof, var_org, var_new)
     implicit none
@@ -231,6 +280,55 @@ contains
   end subroutine gedatsu_dlb_update_R_1d
 
   !> @ingroup group_dlb
+  !> 負荷分散：1 次元実数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ）
+  subroutine gedatsu_dlb_update_V_R_1d(dlb, &
+    n_dof_list_in, n_dof_list_out, var_org, var_new)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb
+    !> [in] 1 節点あたりの自由度リスト
+    integer(kint) :: n_dof_list_in(:)
+    !> [in] 1 節点あたりの自由度リスト
+    integer(kint) :: n_dof_list_out(:)
+    !> [in,out] アップデート前の配列
+    real(kdouble) :: var_org(:)
+    !> [in,out] アップデート後の配列
+    real(kdouble) :: var_new(:)
+    integer(kint) :: i, in, j
+    real(kdouble) :: tcomm
+    integer(kint), allocatable :: temp_1(:)
+    integer(kint), allocatable :: temp_2(:)
+
+    call monolis_alloc_I_1d(temp_1, dlb%old%n_vertex + 1)
+    call monolis_alloc_I_1d(temp_2, dlb%new%n_vertex + 1)
+    call monolis_get_ndof_index_from_ndof_list(dlb%old%n_vertex, n_dof_list_in, temp_1)
+    call monolis_get_ndof_index_from_ndof_list(dlb%new%n_vertex, n_dof_list_out, temp_2)
+
+    do i = 1, dlb%old%n_vertex
+      in = dlb%perm(i)
+      if(in == -1) cycle
+      do j = 1, n_dof_list_in(i)
+        var_new(temp_1(in) + j) = var_org(temp_2(i) + j)
+      enddo
+    enddo
+
+    call monolis_SendRecv_V_R( &
+      dlb%COM_internal%send_n_neib, &
+      dlb%COM_internal%send_neib_pe, &
+      dlb%COM_internal%recv_n_neib, &
+      dlb%COM_internal%recv_neib_pe, &
+      dlb%COM_internal%send_index, &
+      dlb%COM_internal%send_item, &
+      dlb%COM_internal%recv_index, &
+      dlb%COM_internal%recv_item, &
+      var_org, var_new, temp_1, temp_2, &
+      dlb%COM_internal%comm)
+
+    call monolis_mpi_update_V_R( &
+      dlb%COM_overlap, dlb%new%n_vertex, temp_2, var_new, tcomm)
+  end subroutine gedatsu_dlb_update_V_R_1d
+
+  !> @ingroup group_dlb
   !> 負荷分散：1 次元複素数配列のアップデート（配列のメモリ再確保）
   subroutine gedatsu_dlb_update_C_1d(dlb, ndof, var_org, var_new)
     implicit none
@@ -268,5 +366,54 @@ contains
     call monolis_mpi_update_C( &
       dlb%COM_overlap, ndof, var_new, tcomm)
   end subroutine gedatsu_dlb_update_C_1d
+
+  !> @ingroup group_dlb
+  !> 負荷分散：1 次元複素数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ）
+  subroutine gedatsu_dlb_update_V_C_1d(dlb, &
+    n_dof_list_in, n_dof_list_out, var_org, var_new)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb
+    !> [in] 1 節点あたりの自由度リスト
+    integer(kint) :: n_dof_list_in(:)
+    !> [in] 1 節点あたりの自由度リスト
+    integer(kint) :: n_dof_list_out(:)
+    !> [in,out] アップデート前の配列
+    complex(kdouble) :: var_org(:)
+    !> [in,out] アップデート後の配列
+    complex(kdouble) :: var_new(:)
+    integer(kint) :: i, in, j
+    real(kdouble) :: tcomm
+    integer(kint), allocatable :: temp_1(:)
+    integer(kint), allocatable :: temp_2(:)
+
+    call monolis_alloc_I_1d(temp_1, dlb%old%n_vertex + 1)
+    call monolis_alloc_I_1d(temp_2, dlb%new%n_vertex + 1)
+    call monolis_get_ndof_index_from_ndof_list(dlb%old%n_vertex, n_dof_list_in, temp_1)
+    call monolis_get_ndof_index_from_ndof_list(dlb%new%n_vertex, n_dof_list_out, temp_2)
+
+    do i = 1, dlb%old%n_vertex
+      in = dlb%perm(i)
+      if(in == -1) cycle
+      do j = 1, n_dof_list_in(i)
+        var_new(temp_1(in) + j) = var_org(temp_2(i) + j)
+      enddo
+    enddo
+
+    call monolis_SendRecv_V_C( &
+      dlb%COM_internal%send_n_neib, &
+      dlb%COM_internal%send_neib_pe, &
+      dlb%COM_internal%recv_n_neib, &
+      dlb%COM_internal%recv_neib_pe, &
+      dlb%COM_internal%send_index, &
+      dlb%COM_internal%send_item, &
+      dlb%COM_internal%recv_index, &
+      dlb%COM_internal%recv_item, &
+      var_org, var_new, temp_1, temp_2, &
+      dlb%COM_internal%comm)
+
+    call monolis_mpi_update_V_C( &
+      dlb%COM_overlap, dlb%new%n_vertex, temp_2, var_new, tcomm)
+  end subroutine gedatsu_dlb_update_V_C_1d
 
 end module mod_gedatsu_dlb_handler
