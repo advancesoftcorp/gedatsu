@@ -97,16 +97,16 @@ void gedatsu_dlb_update_communicator(
  * @brief 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保）
  * @param[in] dlb_node DLB 構造体
  * @param[in] dlb_conn DLB 構造体
- * @param[in,out] graph_org 元のグラフ構造体
- * @param[in,out] graph_new 新しいグラフ構造体
+ * @param[in,out] graph_conn_org 元のグラフ構造体
+ * @param[in,out] graph_conn_new 新しいグラフ構造体
  * @param[in] com COM 構造体
  * @ingroup dlb
  */
 void gedatsu_dlb_update_connectivity_graph(
   GEDATSU_DLB* dlb_node,
   GEDATSU_DLB* dlb_conn,
-  GEDATSU_GRAPH* graph_org,
-  GEDATSU_GRAPH* graph_new,
+  GEDATSU_GRAPH* graph_conn_org,
+  GEDATSU_GRAPH* graph_conn_new,
   MONOLIS_COM* com);
 
 /**

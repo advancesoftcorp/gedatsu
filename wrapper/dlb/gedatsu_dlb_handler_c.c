@@ -10,9 +10,9 @@
 void gedatsu_dlb_analysis_with_weight(
   GEDATSU_DLB* dlb,
   GEDATSU_GRAPH* graph_node,
-  MONOLIS_COM* com,
-  int** node_wgt,
-  int** edge_wgt)
+  int* node_wgt,
+  int* edge_wgt,
+  MONOLIS_COM* com)
 {
   int comm_size;
   
@@ -25,7 +25,7 @@ void gedatsu_dlb_analysis_with_weight(
     graph_node->n_internal_vertex = graph_node->n_vertex;
   }
 
-  gedatsu_graph_repartition_with_weight(graph_node, com, n_node_wgt, node_wgt, n_edge_wgt, edge_wgt);
+  gedatsu_graph_repartition_with_weight(graph_node, com, node_wgt, edge_wgt);
 
   dlb->old.vertex_domain_id = monolis_alloc_I_1d(dlb->old.vertex_domain_id, graph_node->n_vertex);
   
@@ -98,14 +98,13 @@ void gedatsu_dlb_update_communicator(
 
 /* 負荷分散：付随グラフ情報のアップデート（配列のメモリ再確保） */
 void gedatsu_dlb_update_connectivity_graph(
-  GEDATSU_DLB* dlb,
-  GEDATSU_GRAPH* nodal_graph_org,
-  GEDATSU_GRAPH* nodal_graph_new,
-  GEDATSU_GRAPH* conn_graph_org,
-  MONOLIS_COM* com,
-  GEDATSU_GRAPH* conn_graph_new)
+  GEDATSU_DLB* dlb_node,
+  GEDATSU_DLB* dlb_conn,
+  GEDATSU_GRAPH* graph_conn_org,
+  GEDATSU_GRAPH* graph_conn_new,
+  MONOLIS_COM* com)
 {
-  gedatsu_dlb_update_conn_graph_main(dlb, dlb, nodal_graph_org, nodal_graph_new, com);
+  gedatsu_dlb_update_conn_graph_main(dlb_node, dlb_conn, graph_conn_org, graph_conn_new, com);
 }
 
 /* 負荷分散：1次元整数配列のアップデート（配列のメモリ再確保） */
@@ -126,17 +125,23 @@ void gedatsu_dlb_update_I_1d(
     }
   }
 
-  monolis_SendRecv_I(
+  monolis_SendRecv_I_c_main(
+    dlb->old.n_vertex,
+    dlb->new.n_vertex,
+    ndof,
+    var_org,
+    var_new,
+    dlb->COM_internal.comm,
     dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
     dlb->COM_internal.send_neib_pe,
-    dlb->COM_internal.recv_n_neib,
-    dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item,
+    dlb->COM_internal.recv_n_neib,
+    dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
+    dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.recv_index,
-    dlb->COM_internal.recv_item,
-    var_org, var_new, ndof,
-    dlb->COM_internal.comm);
+    dlb->COM_internal.recv_item);
 
   monolis_mpi_update_I(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
 }
@@ -159,17 +164,23 @@ void gedatsu_dlb_update_R_1d(
     }
   }
 
-  monolis_SendRecv_R(
+  monolis_SendRecv_R_c_main(
+    dlb->old.n_vertex,
+    dlb->new.n_vertex,
+    ndof,
+    var_org,
+    var_new,
+    dlb->COM_internal.comm,
     dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
     dlb->COM_internal.send_neib_pe,
-    dlb->COM_internal.recv_n_neib,
-    dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item,
+    dlb->COM_internal.recv_n_neib,
+    dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
+    dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.recv_index,
-    dlb->COM_internal.recv_item,
-    var_org, var_new, ndof,
-    dlb->COM_internal.comm);
+    dlb->COM_internal.recv_item);
 
   monolis_mpi_update_R(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
 }
@@ -192,17 +203,23 @@ void gedatsu_dlb_update_C_1d(
     }
   }
 
-  monolis_SendRecv_C(
+  monolis_SendRecv_C_c_main(
+    dlb->old.n_vertex,
+    dlb->new.n_vertex,
+    ndof,
+    var_org,
+    var_new,
+    dlb->COM_internal.comm,
     dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
     dlb->COM_internal.send_neib_pe,
-    dlb->COM_internal.recv_n_neib,
-    dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item,
+    dlb->COM_internal.recv_n_neib,
+    dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
+    dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.recv_index,
-    dlb->COM_internal.recv_item,
-    var_org, var_new, ndof,
-    dlb->COM_internal.comm);
+    dlb->COM_internal.recv_item);
 
   monolis_mpi_update_C(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
 }
