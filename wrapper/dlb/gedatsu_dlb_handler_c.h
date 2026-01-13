@@ -124,6 +124,22 @@ void gedatsu_dlb_update_I_1d(
   int* var_new);
 
 /**
+ * @brief 負荷分散：1次元整数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ）
+ * @param[in] dlb DLB 構造体
+ * @param[in] n_dof_list_in 1節点あたりの自由度リスト（入力側）
+ * @param[in] n_dof_list_out 1節点あたりの自由度リスト（出力側）
+ * @param[in,out] var_org アップデート前の配列
+ * @param[in,out] var_new アップデート後の配列
+ * @ingroup dlb
+ */
+void gedatsu_dlb_update_V_I_1d(
+  GEDATSU_DLB* dlb,
+  int* n_dof_list_in,
+  int* n_dof_list_out,
+  int* var_org,
+  int* var_new);
+
+/**
  * @brief 負荷分散：1次元実数配列のアップデート（配列のメモリ再確保）
  * @param[in] dlb DLB 構造体
  * @param[in] ndof 1節点あたりの自由度
@@ -138,6 +154,22 @@ void gedatsu_dlb_update_R_1d(
   double* var_new);
 
 /**
+ * @brief 負荷分散：1次元実数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ）
+ * @param[in] dlb DLB 構造体
+ * @param[in] n_dof_list_in 1節点あたりの自由度リスト（入力側）
+ * @param[in] n_dof_list_out 1節点あたりの自由度リスト（出力側）
+ * @param[in,out] var_org アップデート前の配列
+ * @param[in,out] var_new アップデート後の配列
+ * @ingroup dlb
+ */
+void gedatsu_dlb_update_V_R_1d(
+  GEDATSU_DLB* dlb,
+  int* n_dof_list_in,
+  int* n_dof_list_out,
+  double* var_org,
+  double* var_new);
+
+/**
  * @brief 負荷分散：1次元複素数配列のアップデート（配列のメモリ再確保）
  * @param[in] dlb DLB 構造体
  * @param[in] ndof 1節点あたりの自由度
@@ -148,6 +180,22 @@ void gedatsu_dlb_update_R_1d(
 void gedatsu_dlb_update_C_1d(
   GEDATSU_DLB* dlb,
   int ndof,
+  double complex* var_org,
+  double complex* var_new);
+
+/**
+ * @brief 負荷分散：1次元複素数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ）
+ * @param[in] dlb DLB 構造体
+ * @param[in] n_dof_list_in 1節点あたりの自由度リスト（入力側）
+ * @param[in] n_dof_list_out 1節点あたりの自由度リスト（出力側）
+ * @param[in,out] var_org アップデート前の配列
+ * @param[in,out] var_new アップデート後の配列
+ * @ingroup dlb
+ */
+void gedatsu_dlb_update_V_C_1d(
+  GEDATSU_DLB* dlb,
+  int* n_dof_list_in,
+  int* n_dof_list_out,
   double complex* var_org,
   double complex* var_new);
 

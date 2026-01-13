@@ -132,18 +132,71 @@ void gedatsu_dlb_update_I_1d(
     var_org,
     var_new,
     dlb->COM_internal.comm,
-    dlb->COM_internal.send_n_neib,
-    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
-    dlb->COM_internal.send_neib_pe,
-    dlb->COM_internal.send_index,
-    dlb->COM_internal.send_item,
     dlb->COM_internal.recv_n_neib,
     dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
     dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.recv_index,
-    dlb->COM_internal.recv_item);
+    dlb->COM_internal.recv_item,
+    dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
+    dlb->COM_internal.send_neib_pe,
+    dlb->COM_internal.send_index,
+    dlb->COM_internal.send_item);
 
   monolis_mpi_update_I(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
+}
+
+/* 負荷分散：1次元整数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ） */
+void gedatsu_dlb_update_V_I_1d(
+  GEDATSU_DLB* dlb,
+  int* n_dof_list_in,
+  int* n_dof_list_out,
+  int* var_org,
+  int* var_new)
+{
+  int i, in, j;
+  double tcomm;
+  int* temp_1 = NULL;
+  int* temp_2 = NULL;
+
+  temp_1 = monolis_alloc_I_1d(temp_1, dlb->old.n_vertex + 1);
+  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new.n_vertex + 1);
+  monolis_get_ndof_index_from_ndof_list(dlb->old.n_vertex, n_dof_list_in, temp_1);
+  monolis_get_ndof_index_from_ndof_list(dlb->new.n_vertex, n_dof_list_out, temp_2);
+
+  for(i = 0; i < dlb->old.n_vertex; i++) {
+    in = dlb->perm[i];
+    if(in == -1) continue;
+    for(j = 0; j < n_dof_list_in[i]; j++) {
+      var_new[temp_2[in] + j] = var_org[temp_1[i] + j];
+    }
+  }
+
+  monolis_SendRecv_V_I_c_main(
+    temp_1[dlb->old.n_vertex],
+    var_org,
+    temp_2[dlb->new.n_vertex],
+    var_new,
+    dlb->old.n_vertex + 1,
+    temp_1,
+    dlb->new.n_vertex + 1,
+    temp_2,
+    dlb->COM_internal.comm,
+    dlb->COM_internal.recv_n_neib,
+    dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
+    dlb->COM_internal.recv_neib_pe,
+    dlb->COM_internal.recv_index,
+    dlb->COM_internal.recv_item,
+    dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
+    dlb->COM_internal.send_neib_pe,
+    dlb->COM_internal.send_index,
+    dlb->COM_internal.send_item);
+
+  monolis_mpi_update_V_I(&dlb->COM_overlap, dlb->new.n_vertex, temp_2, var_new);
+
+  monolis_dealloc_I_1d(&temp_1);
+  monolis_dealloc_I_1d(&temp_2);
 }
 
 /* 負荷分散：1次元実数配列のアップデート（配列のメモリ再確保） */
@@ -171,18 +224,71 @@ void gedatsu_dlb_update_R_1d(
     var_org,
     var_new,
     dlb->COM_internal.comm,
-    dlb->COM_internal.send_n_neib,
-    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
-    dlb->COM_internal.send_neib_pe,
-    dlb->COM_internal.send_index,
-    dlb->COM_internal.send_item,
     dlb->COM_internal.recv_n_neib,
     dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
     dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.recv_index,
-    dlb->COM_internal.recv_item);
+    dlb->COM_internal.recv_item,
+    dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
+    dlb->COM_internal.send_neib_pe,
+    dlb->COM_internal.send_index,
+    dlb->COM_internal.send_item);
 
   monolis_mpi_update_R(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
+}
+
+/* 負荷分散：1次元実数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ） */
+void gedatsu_dlb_update_V_R_1d(
+  GEDATSU_DLB* dlb,
+  int* n_dof_list_in,
+  int* n_dof_list_out,
+  double* var_org,
+  double* var_new)
+{
+  int i, in, j;
+  double tcomm;
+  int* temp_1 = NULL;
+  int* temp_2 = NULL;
+
+  temp_1 = monolis_alloc_I_1d(temp_1, dlb->old.n_vertex + 1);
+  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new.n_vertex + 1);
+  monolis_get_ndof_index_from_ndof_list(dlb->old.n_vertex, n_dof_list_in, temp_1);
+  monolis_get_ndof_index_from_ndof_list(dlb->new.n_vertex, n_dof_list_out, temp_2);
+
+  for(i = 0; i < dlb->old.n_vertex; i++) {
+    in = dlb->perm[i];
+    if(in == -1) continue;
+    for(j = 0; j < n_dof_list_in[i]; j++) {
+      var_new[temp_2[in] + j] = var_org[temp_1[i] + j];
+    }
+  }
+
+  monolis_SendRecv_V_R_c_main(
+    temp_1[dlb->old.n_vertex],
+    var_org,
+    temp_2[dlb->new.n_vertex],
+    var_new,
+    dlb->old.n_vertex + 1,
+    temp_1,
+    dlb->new.n_vertex + 1,
+    temp_2,
+    dlb->COM_internal.comm,
+    dlb->COM_internal.recv_n_neib,
+    dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
+    dlb->COM_internal.recv_neib_pe,
+    dlb->COM_internal.recv_index,
+    dlb->COM_internal.recv_item,
+    dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
+    dlb->COM_internal.send_neib_pe,
+    dlb->COM_internal.send_index,
+    dlb->COM_internal.send_item);
+
+  monolis_mpi_update_V_R(&dlb->COM_overlap, dlb->new.n_vertex, temp_2, var_new);
+
+  monolis_dealloc_I_1d(&temp_1);
+  monolis_dealloc_I_1d(&temp_2);
 }
 
 /* 負荷分散：1次元複素数配列のアップデート（配列のメモリ再確保） */
@@ -210,16 +316,69 @@ void gedatsu_dlb_update_C_1d(
     var_org,
     var_new,
     dlb->COM_internal.comm,
-    dlb->COM_internal.send_n_neib,
-    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
-    dlb->COM_internal.send_neib_pe,
-    dlb->COM_internal.send_index,
-    dlb->COM_internal.send_item,
     dlb->COM_internal.recv_n_neib,
     dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
     dlb->COM_internal.recv_neib_pe,
     dlb->COM_internal.recv_index,
-    dlb->COM_internal.recv_item);
+    dlb->COM_internal.recv_item,
+    dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
+    dlb->COM_internal.send_neib_pe,
+    dlb->COM_internal.send_index,
+    dlb->COM_internal.send_item);
 
   monolis_mpi_update_C(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
+}
+
+/* 負荷分散：1次元複素数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ） */
+void gedatsu_dlb_update_V_C_1d(
+  GEDATSU_DLB* dlb,
+  int* n_dof_list_in,
+  int* n_dof_list_out,
+  double complex* var_org,
+  double complex* var_new)
+{
+  int i, in, j;
+  double tcomm;
+  int* temp_1 = NULL;
+  int* temp_2 = NULL;
+
+  temp_1 = monolis_alloc_I_1d(temp_1, dlb->old.n_vertex + 1);
+  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new.n_vertex + 1);
+  monolis_get_ndof_index_from_ndof_list(dlb->old.n_vertex, n_dof_list_in, temp_1);
+  monolis_get_ndof_index_from_ndof_list(dlb->new.n_vertex, n_dof_list_out, temp_2);
+
+  for(i = 0; i < dlb->old.n_vertex; i++) {
+    in = dlb->perm[i];
+    if(in == -1) continue;
+    for(j = 0; j < n_dof_list_in[i]; j++) {
+      var_new[temp_2[in] + j] = var_org[temp_1[i] + j];
+    }
+  }
+
+  monolis_SendRecv_V_C_c_main(
+    temp_1[dlb->old.n_vertex],
+    var_org,
+    temp_2[dlb->new.n_vertex],
+    var_new,
+    dlb->old.n_vertex + 1,
+    temp_1,
+    dlb->new.n_vertex + 1,
+    temp_2,
+    dlb->COM_internal.comm,
+    dlb->COM_internal.recv_n_neib,
+    dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
+    dlb->COM_internal.recv_neib_pe,
+    dlb->COM_internal.recv_index,
+    dlb->COM_internal.recv_item,
+    dlb->COM_internal.send_n_neib,
+    dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
+    dlb->COM_internal.send_neib_pe,
+    dlb->COM_internal.send_index,
+    dlb->COM_internal.send_item);
+
+  monolis_mpi_update_V_C(&dlb->COM_overlap, dlb->new.n_vertex, temp_2, var_new);
+
+  monolis_dealloc_I_1d(&temp_1);
+  monolis_dealloc_I_1d(&temp_2);
 }
