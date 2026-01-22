@@ -26,6 +26,7 @@ contains
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
+    integer(kint), allocatable :: valid_id(:)
     integer(kint), allocatable :: send_gid(:), recv_overlap_gid(:)
     integer(kint), allocatable :: send_displs(:), recv_displs(:)
     integer(kint), allocatable :: all_overlap_gid(:), gid3(:), gid4(:)
@@ -200,6 +201,7 @@ contains
       recv_overlap_gid, recv_n_list, recv_displs, COM%comm)
 
     !# オーバーラップ部分の重複削除
+    !# (3) には重複はないが、(3)-(4) 間および (4) の内部で重複が起こり得る
     call monolis_alloc_I_1d(all_overlap_gid, n_external_3 + n_external_4)
     call monolis_alloc_I_1d(gid3, n_external_3)
     call monolis_alloc_I_1d(gid4, n_external_4)
@@ -296,6 +298,17 @@ contains
       dlb%new%n_vertex, &
       dlb%new%vertex_id, &
       dlb%COM_overlap)
+
+    !# 重複チェック（修正後は重複がない）
+    call monolis_alloc_I_1d(valid_id, dlb%new%n_vertex)
+    valid_id = dlb%new%vertex_id
+    call monolis_qsort_I_1d(valid_id, 1, dlb%new%n_vertex)
+    call monolis_get_uniq_array_I(valid_id, dlb%new%n_vertex, n_item)
+    if(n_item /= dlb%new%n_vertex)then
+      write(*,*) "ERROR: gedatsu_dlb_get_nodal_graph_comm_table on", monolis_mpi_get_global_my_rank()
+      write(*,*) "Global ID duplication:"
+      stop
+    endif
   end subroutine gedatsu_dlb_get_nodal_graph_comm_table
 
   !> @ingroup group_dlb

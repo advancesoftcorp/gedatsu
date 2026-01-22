@@ -29,6 +29,7 @@ contains
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
+    integer(kint), allocatable :: valid_id(:)
     logical, allocatable :: is_stay_conn(:)
 
     !# MPI情報の取得
@@ -154,11 +155,30 @@ contains
     !# conn グローバル id アップデート
     call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
 
+    in = 0
+    do i = 1, graph%n_vertex
+      if(is_stay_conn(i))then
+        in = in + 1
+        dlb_conn%new%vertex_id(in) = dlb_conn%old%vertex_id(i)
+      endif
+    enddo
+
     call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
        & dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
        & dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
        & dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
        & dlb_conn%old%vertex_id, dlb_conn%new%vertex_id, 1, dlb_conn%COM_internal%comm)
+
+    !# 重複チェック（この段階で要素 ID の重複はない）
+    call monolis_alloc_I_1d(valid_id, dlb_conn%new%n_vertex)
+    valid_id = dlb_conn%new%vertex_id
+    call monolis_qsort_I_1d(valid_id, 1, dlb_conn%new%n_vertex)
+    call monolis_get_uniq_array_I(valid_id, dlb_conn%new%n_vertex, n_item)
+    if(n_item /= dlb_conn%new%n_vertex)then
+      write(*,*) "ERROR: gedatsu_dlb_get_conn_graph_comm_table on", monolis_mpi_get_global_my_rank()
+      write(*,*) "Global ID duplication:"
+      stop
+    endif
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
 
   !> @ingroup group_dlb
@@ -171,17 +191,17 @@ contains
     type(gedatsu_graph), intent(in) :: graph
     !>
     logical :: is_stay_conn(:)
-    integer(kint) :: i, in_internal
+    integer(kint) :: i, in
 
     call monolis_alloc_I_1d(dlb_conn%perm, graph%n_vertex)
     dlb_conn%perm = -1
 
-    in_internal = 0
+    in = 0
 
     do i = 1, graph%n_vertex
       if(is_stay_conn(i))then
-        in_internal = in_internal + 1
-        dlb_conn%perm(i) = in_internal
+        in = in + 1
+        dlb_conn%perm(i) = in
       endif
     enddo
   end subroutine gedatsu_dlb_create_perm_array_conn
