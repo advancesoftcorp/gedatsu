@@ -20,15 +20,16 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
     type(gedatsu_update_db), allocatable :: update_db(:)
-    integer(kint) :: i, j, in, comm_size, my_rank, n_item, n_send
+    integer(kint) :: i, j, k, in, comm_size, my_rank, n_item, n_send
     integer(kint) :: n_internal_1, n_internal_2
-    integer(kint) :: n_external_3, n_external_4
+    integer(kint) :: n_external_3, n_external_4, n_external
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
-    integer(kint), allocatable :: send_gid(:), all_overlap_gid(:)
+    integer(kint), allocatable :: send_gid(:), recv_overlap_gid(:)
     integer(kint), allocatable :: send_displs(:), recv_displs(:)
-    logical, allocatable :: is_stay(:)
+    integer(kint), allocatable :: all_overlap_gid(:), gid3(:), gid4(:)
+    logical, allocatable :: is_stay(:), is_first(:), is_use_ovl_id(:)
 
     !# MPI情報の取得
     my_rank = monolis_mpi_get_local_my_rank(COM%comm)
@@ -179,9 +180,9 @@ contains
       call monolis_alloc_I_1d(send_gid, 1)
     endif
 
-    n_item = sum(recv_n_list)
+    n_external_4 = sum(recv_n_list)
 
-    call monolis_alloc_I_1d(all_overlap_gid, n_item)
+    call monolis_alloc_I_1d(recv_overlap_gid, n_external_4)
     call monolis_alloc_I_1d(send_displs, comm_size)
     call monolis_alloc_I_1d(recv_displs, comm_size)
 
@@ -196,14 +197,57 @@ contains
     enddo
 
     call monolis_alltoall_V_I(send_gid, send_n_list, send_displs, &
-      all_overlap_gid, recv_n_list, recv_displs, COM%comm)
+      recv_overlap_gid, recv_n_list, recv_displs, COM%comm)
 
-    !# ソートして重複を除去
-    call monolis_qsort_I_1d(all_overlap_gid, 1, n_item)
-    call monolis_get_uniq_array_I(all_overlap_gid, n_item, n_external_4)
+    !# オーバーラップ部分の重複削除
+    call monolis_alloc_I_1d(all_overlap_gid, n_external_3 + n_external_4)
+    call monolis_alloc_I_1d(gid3, n_external_3)
+    call monolis_alloc_I_1d(gid4, n_external_4)
+
+    in = 0
+    do i = 1, dlb%old%n_vertex
+      if(is_stay(i))then
+        in = in + 1
+        all_overlap_gid(in) = graph%vertex_id(i)
+        gid3(in) = graph%vertex_id(i)
+      endif
+    enddo
+
+    do i = 1, n_external_4
+      in = in + 1
+      all_overlap_gid(in) = recv_overlap_gid(i)
+    enddo
+
+    gid4 = recv_overlap_gid
+
+    !# ソートして重複を除去・通信テーブル修正
+    call monolis_qsort_I_1d(all_overlap_gid, 1, n_external_3 + n_external_4)
+
+    call monolis_qsort_I_1d(gid3, 1, n_external_3)
+    call monolis_qsort_I_1d(gid4, 1, n_external_4)
+    call monolis_get_uniq_array_I(gid4, n_external_4, n_item)
+
+    call monolis_alloc_L_1d(is_first, n_external_4)
+    call monolis_alloc_L_1d(is_use_ovl_id, n_external_4)
+    is_first = .true.
+
+    n_external = n_external_3
+    do i = 1, n_external_4
+      in = recv_overlap_gid(i)
+
+      call monolis_bsearch_I(gid3, 1, n_external_3, in, j)
+      call monolis_bsearch_I(gid4, 1, n_item, in, k)
+
+      if(j == -1 .and. is_first(k))then
+        is_first(k) = .false.
+        is_use_ovl_id(i) = .true.
+        n_external = n_external + 1
+        cycle
+      endif
+    enddo
 
     !# グラフをマージ
-    dlb%new%n_vertex = dlb%new%n_internal_vertex + n_external_3 + n_external_4
+    dlb%new%n_vertex = dlb%new%n_internal_vertex + n_external
 
     call monolis_alloc_I_1d(dlb%old%vertex_id, dlb%old%n_vertex)
     call monolis_alloc_I_1d(dlb%new%vertex_id, dlb%new%n_vertex)
@@ -240,8 +284,10 @@ contains
 
     !# 条件 (4)
     do i = 1, n_external_4
-      in = in + 1
-      dlb%new%vertex_id(in) = all_overlap_gid(i)
+      if(is_use_ovl_id(i))then
+        in = in + 1
+        dlb%new%vertex_id(in) = recv_overlap_gid(i)
+      endif
     enddo
 
     !# halo 通信の構築
@@ -336,22 +382,9 @@ contains
     integer(kint), intent(in) :: did
     integer(kint) :: i, j, in, jS, jE
     logical, allocatable :: is_internal_neib(:)
-    logical, allocatable :: is_external_neib(:)
 
     call monolis_alloc_L_1d(is_internal_neib, graph%n_vertex)
-    call monolis_alloc_L_1d(is_external_neib, graph%n_vertex)
     is_internal_neib = .false.
-    is_external_neib = .false.
-
-    do i = 1, graph%n_vertex
-      if(domain_id_org(i) == my_rank) cycle
-      jS = graph%index(i) + 1
-      jE = graph%index(i + 1)
-      do j = jS, jE
-        in = graph%item(j)
-        is_external_neib(in) = .true.
-      enddo
-    enddo
 
     do i = 1, graph%n_vertex
       if(graph%vertex_domain_id(i) /= did) cycle
@@ -364,8 +397,7 @@ contains
     enddo
 
     do i = 1, graph%n_vertex
-      if(domain_id_org(i) == my_rank .and. graph%vertex_domain_id(i) == my_rank .and. &
-         is_internal_neib(i) .and. .not. is_external_neib(i))then
+      if(domain_id_org(i) == my_rank .and. graph%vertex_domain_id(i) == my_rank .and. is_internal_neib(i))then
         is_move(i) = 1
       endif
     enddo
