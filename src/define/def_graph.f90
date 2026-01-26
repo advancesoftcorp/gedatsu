@@ -64,6 +64,25 @@ contains
     call monolis_dealloc_I_1d(graph%item)
   end subroutine gedatsu_graph_finalize
 
+  !> @ingroup group_init
+  !> graph 構造体の終了関数
+  subroutine gedatsu_graph_check_nodal_weight(n_vertex, weight)
+    implicit none
+    !>
+    integer(kint) :: n_vertex
+    !>
+    integer(kint) :: weight(:,:)
+    integer(kint) :: i
+
+    do i = 1, n_vertex
+      if(weight(1,i) <= 0)then
+        call monolis_std_error_string("gedatsu_graph_check_nodal_weight")
+        call monolis_std_error_string("nodal weight is less than 0")
+        stop
+      endif
+    enddo
+  end subroutine gedatsu_graph_check_nodal_weight
+
   !> @ingroup dev_graph
   !> graph 構造体のデバッグ用データ書き出し
   subroutine gedatsu_graph_debug_write(graph)

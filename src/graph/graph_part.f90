@@ -58,6 +58,8 @@ contains
       call monolis_alloc_I_1d(graph%vertex_domain_id, graph%n_vertex)
     endif
 
+    call gedatsu_graph_check_nodal_weight(graph%n_vertex, node_wgt)
+
     call gedatsu_part_graph_metis_with_weight(graph%n_vertex, graph%index, graph%item, &
       & node_wgt, edge_wgt, n_domain, graph%vertex_domain_id)
 

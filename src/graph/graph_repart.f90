@@ -54,6 +54,8 @@ contains
     integer(kint), allocatable :: vertex_id(:)
     integer(kint), allocatable :: vtxdist(:)
 
+    call gedatsu_graph_check_nodal_weight(graph%n_vertex, node_wgt)
+
     n_part = monolis_mpi_get_local_comm_size(COM%comm)
 
     call monolis_dealloc_I_1d(graph%vertex_domain_id)
