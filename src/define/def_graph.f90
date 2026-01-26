@@ -71,8 +71,10 @@ contains
     !>
     integer(kint) :: n_vertex
     !>
-    integer(kint) :: weight(:,:)
+    integer(kint), allocatable :: weight(:,:)
     integer(kint) :: i
+
+    if(.not. allocated(weight)) return
 
     do i = 1, n_vertex
       if(weight(1,i) <= 0)then
