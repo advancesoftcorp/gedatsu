@@ -2,6 +2,7 @@
 module mod_gedatsu_graph_convert
   use mod_monolis_utils
   use mod_gedatsu_graph
+  use mod_gedatsu_wrapper_metis
 
   implicit none
 
@@ -130,7 +131,7 @@ contains
     integer(kint), allocatable, intent(out) :: nodal_index(:)
     !> [out] 節点グラフの item 配列
     integer(kint), allocatable :: nodal_item(:)
-    integer(kint) :: i, jS, jE, numflag
+    integer(kint) :: i, jS, jE, numflag, ierr
     integer(kint_c), pointer :: index_c(:) => null()
     integer(kint_c), pointer :: item_c(:) => null()
     type(c_ptr) :: xadj, adjncy
@@ -153,7 +154,7 @@ contains
     !> convert to 0 origin
     conn_item = conn_item - 1
 
-    call METIS_MESHTONODAL(n_elem, n_node, conn_index, conn_item, numflag, xadj, adjncy)
+    ierr = METIS_MESHTONODAL(n_elem, n_node, conn_index, conn_item, numflag, xadj, adjncy)
 
     call c_f_pointer(xadj, index_c, shape = [n_node + 1])
     call c_f_pointer(adjncy, item_c, shape = [index_c(n_node + 1)])

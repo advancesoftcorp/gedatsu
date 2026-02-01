@@ -39,7 +39,7 @@ ifdef FLAGS
 		FC      = mpiifx
 		FFLAGS  = -fPIC -O2 -align array64byte  -nofor-main
 		CC      = mpiicx
-		CFLAGS  = -fPIC -O2 -no-multibyte-chars
+		CFLAGS  = -fPIC -O2
 		MOD_DIR = -module $(INC_DIR)
 		LINK   = $(FC)
 	endif

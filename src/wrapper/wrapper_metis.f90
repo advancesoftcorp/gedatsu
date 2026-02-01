@@ -1,8 +1,53 @@
 !> metis ラッパーモジュール
 module mod_gedatsu_wrapper_metis
   use mod_monolis_utils
+  use iso_c_binding, only: c_int32_t, c_float, c_ptr
 
   implicit none
+
+  interface
+    function METIS_PartGraphRecursive(nvtxs, ncon, xadj, adjncy,&
+        vwgt, vsize, adjwgt, nparts, tpwgts, ubvec, options, objval, part) result(ierr)
+        import :: c_int32_t, c_float
+        integer(c_int32_t), intent(in) :: nvtxs
+        integer(c_int32_t), intent(in) :: ncon
+        integer(c_int32_t), intent(in), dimension(*) :: xadj, adjncy
+        integer(c_int32_t), intent(in), dimension(*), optional :: vwgt
+        integer(c_int32_t), intent(in), dimension(*), optional :: vsize
+        integer(c_int32_t), intent(in), dimension(*), optional :: adjwgt
+        integer(c_int32_t) , intent(in) :: nparts
+        real(c_float), intent(in), optional :: tpwgts(nparts*ncon)
+        real(c_float), intent(in), optional :: ubvec(ncon)
+        integer(c_int32_t), intent(in), optional :: options(40)
+        integer(c_int32_t), intent(out) :: objval
+        integer(c_int32_t), intent(out) :: part(nvtxs)
+        integer(c_int32_t) :: ierr
+    end function
+  end interface
+
+  interface
+    function METIS_NodeND(nvtxs, xadj, adjncy, vwgt, options, perm, iperm) result(ierr)
+        import :: c_int32_t
+        integer(c_int32_t), intent(in) :: nvtxs
+        integer(c_int32_t), intent(in), dimension(*) :: xadj, adjncy
+        integer(c_int32_t), intent(in), optional :: vwgt(nvtxs)
+        integer(c_int32_t), intent(in), optional :: options(40)
+        integer(c_int32_t), intent(out) :: perm(nvtxs), iperm(nvtxs)
+        integer(c_int32_t) :: ierr
+    end function
+  end interface
+
+  interface
+    function METIS_MeshToNodal(ne, nn, eptr, eind, numflag, xadj, adjncy) result(ierr)
+        import :: c_int32_t, c_ptr
+        integer(c_int32_t), intent(in) :: ne
+        integer(c_int32_t), intent(in) :: nn
+        integer(c_int32_t), intent(in), dimension(*) :: eptr, eind
+        integer(c_int32_t), intent(in) :: numflag
+        type(c_ptr), intent(out) :: xadj, adjncy
+        integer(c_int32_t) :: ierr
+    end function
+  end interface
 
 contains
 
@@ -31,7 +76,6 @@ contains
   !> metis ラッパー関数（グラフ重みあり）
   !> @details 戻り値の領域番号は 0 オリジン
   subroutine gedatsu_part_graph_metis_with_weight(n_vertex, index, item, node_wgt, edge_wgt, n_part, part_id)
-    use iso_c_binding
     implicit none
     !> [in] グラフのノード数
     integer(kint), intent(in) :: n_vertex
@@ -47,15 +91,15 @@ contains
     integer(kint), intent(in) :: n_part
     !> [out] 領域番号
     integer(kint), intent(out) :: part_id(:)
-    integer(kint) :: ncon, objval, nz
+    integer(kint) :: ncon, objval, nz, ierr
     integer(kint_c), pointer :: index_c(:) => null()
     integer(kint_c), pointer :: item_c(:) => null()
     integer(kint_c), pointer :: node_wgt_c(:) => null()
     integer(kint_c), pointer :: edge_wgt_c(:) => null()
     integer(kint_c), pointer :: part_id_c(:) => null()
     integer(kint_c), pointer :: vsize(:) => null()
-    integer(kint_c), pointer :: ubvec(:) => null()
     integer(kint_c), pointer :: options(:) => null()
+    real(c_float), pointer :: ubvec(:) => null()
     real(c_float), pointer :: tpwgts(:) => null()
 
     if(n_part /= 1)then
@@ -94,7 +138,7 @@ contains
       ncon = 1
 
       !# metis call
-      call METIS_PARTGRAPHRECURSIVE(n_vertex, ncon, index_c, item_c, &
+      ierr = METIS_PartGraphRecursive(n_vertex, ncon, index_c, item_c, &
         & node_wgt_c, vsize, edge_wgt_c, n_part, tpwgts, ubvec, options, objval, part_id_c)
 
       part_id = part_id_c
@@ -115,7 +159,6 @@ contains
   !> @ingroup dev_graph_warp
   !> metis reordering ラッパー関数
   subroutine gedatsu_part_graph_metis_reordering(n_vertex, index, item, perm, iperm)
-    use iso_c_binding
     implicit none
     !> [in] グラフのノード数
     integer(kint), intent(in) :: n_vertex
@@ -127,7 +170,7 @@ contains
     integer(kint), intent(out) :: perm(:)
     !> [out] 領域番号
     integer(kint), intent(out) :: iperm(:)
-    integer(kint) :: nz
+    integer(kint) :: nz, ierr
     integer(kint_c), pointer :: index_c(:) => null()
     integer(kint_c), pointer :: item_c(:) => null()
     integer(kint_c), pointer :: node_wgt_c(:) => null()
@@ -157,7 +200,7 @@ contains
     node_wgt_c => null()
 
     !# metis call
-    call METIS_NodeND(n_vertex, index_c, item_c, node_wgt_c, options, perm_c, iperm_c)
+    ierr = METIS_NodeND(n_vertex, index_c, item_c, node_wgt_c, options, perm_c, iperm_c)
 
     perm = perm_c + 1
     iperm = iperm_c + 1
