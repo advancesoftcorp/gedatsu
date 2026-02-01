@@ -918,7 +918,7 @@ contains
     enddo
 
     do i = 1, index(n_vertex + 1)
-      call monolis_test_check_eq_I1("gedatsu_nodal_graph_partitioner 0org a-meta 4", item(i), item_ans(i))
+      call monolis_test_check_eq_I1("gedatsu_nodal_graph_partitioner 0org a-meta 4", item(i), item_ans(i) - 1)
     enddo
 
 
