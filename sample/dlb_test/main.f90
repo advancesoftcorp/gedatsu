@@ -21,7 +21,8 @@ program dlb_test
   type(gedatsu_graph) :: conn_org
   type(gedatsu_graph) :: conn_new
   type(monolis_COM) :: COM
-  character(monolis_charlen) :: finame
+  character(monolis_charlen) :: fname
+  integer(kint) :: no_use
   integer(kint), allocatable :: node_wgt(:,:), edge_wgt(:,:)
   integer(kint), allocatable :: var_org(:), var_new(:)
 
@@ -29,23 +30,23 @@ program dlb_test
   call gedatsu_dlb_initialize(dlb_node)
   call gedatsu_dlb_initialize(dlb_conn)
 
-!  !> IO section
-!  finame = monolis_get_global_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "graph.dat")
-!  call monolis_input_graph(finame, node_graph_org%n_vertex, node_graph_org%vertex_id, &
-!    & node_graph_org%index, node_graph_org%item)
-!
-!  finame = monolis_get_global_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "graph.dat.id")
-!  call monolis_input_global_id(finame, node_graph_org%n_vertex, node_graph_org%vertex_id)
-!
-!  call monolis_com_initialize_by_parted_files(COM, monolis_mpi_get_global_comm(), &
-!    & MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "graph.dat")
-!
-!  finame = monolis_get_global_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "conn.dat")
-!  call monolis_input_graph(finame, conn_graph_org%n_vertex, conn_graph_org%vertex_id, &
-!    & conn_graph_org%index, conn_graph_org%item)
-!
-!  finame = monolis_get_global_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "conn.dat.id")
-!  call monolis_input_global_id(finame, conn_graph_org%n_vertex, conn_graph_org%vertex_id)
+  !> IO section
+
+  fname = monolis_get_local_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "node.dat", COM%comm)
+  call monolis_input_node(fname, mesh%n_node, mesh%node)
+
+  fname = monolis_get_local_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "elem.dat", COM%comm)
+  call monolis_input_elem(fname, mesh%n_elem, mesh%n_local_node, mesh%elem)
+
+  if(monolis_mpi_get_local_comm_size(COM%comm) == 1)then
+    stop "monolis_input_global_id"
+  else
+    fname = monolis_get_local_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "node.dat.id", COM%comm)
+    call monolis_input_global_id(fname, no_use, mesh%node_gid)
+
+    fname = monolis_get_local_input_file_name(MONOLIS_DEFAULT_TOP_DIR, MONOLIS_DEFAULT_PART_DIR, "elem.dat.id", COM%comm)
+    call monolis_input_global_id(fname, no_use, mesh%elem_gid)
+  endif
 
   !# グラフ再分割による計算点の所属領域の取得
   call gedatsu_convert_simple_mesh_to_nodal_graph( &
