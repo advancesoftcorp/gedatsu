@@ -306,7 +306,7 @@ contains
     call monolis_get_uniq_array_I(valid_id, dlb%new%n_vertex, n_item)
     if(n_item /= dlb%new%n_vertex)then
       write(*,*) "ERROR: gedatsu_dlb_get_nodal_graph_comm_table on", monolis_mpi_get_global_my_rank()
-      write(*,*) "Global ID duplication:"
+      write(*,*) "Global ID duplication"
       stop
     endif
   end subroutine gedatsu_dlb_get_nodal_graph_comm_table
@@ -356,16 +356,17 @@ contains
     is_external_neib = .false.
 
     do i = 1, graph%n_vertex
-      if(domain_id_org(i) == my_rank) cycle
-      jS = graph%index(i) + 1
-      jE = graph%index(i + 1)
-      do j = jS, jE
-        in = graph%item(j)
-        is_external_neib(in) = .true.
-      enddo
+      if(domain_id_org(i) == did)then
+        jS = graph%index(i) + 1
+        jE = graph%index(i + 1)
+        do j = jS, jE
+          in = graph%item(j)
+          is_external_neib(in) = .true.
+        enddo
+      endif
     enddo
 
-    do i = 1, graph%n_vertex
+    do i = 1, graph%n_internal_vertex
       if(domain_id_org(i) == my_rank .and. graph%vertex_domain_id(i) == did &
          .and. .not. is_external_neib(i))then
         is_move(i) = 1
@@ -373,7 +374,7 @@ contains
     enddo
 
     n_move_vertex = 0
-    do i = 1, graph%n_vertex
+    do i = 1, graph%n_internal_vertex
       if(is_move(i) == 1) n_move_vertex = n_move_vertex + 1
     enddo
   end subroutine gedatsu_dlb_get_move_internal_vertex

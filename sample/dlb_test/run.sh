@@ -2,11 +2,8 @@
 
 make clean
 
-make 
+make
 
-#../../bin/gedatsu_nodal_graph_partitioner -n 2
-../../bin/gedatsu_nodal_graph_partitioner -n 2 -inw weight.dat
+mpirun -np 1 ../../bin/gedatsu_simple_mesh_partitioner -n 4 --given_subdomain subdomain.dat
 
-../../bin/gedatsu_connectivity_graph_partitioner -n 2 -i conn.dat
-
-mpirun -np 2 ./a.out
+mpirun -np 4 ./a.out
