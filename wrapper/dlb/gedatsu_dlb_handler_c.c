@@ -1,5 +1,4 @@
 #include <stdlib.h>
-#include <complex.h>
 #include "gedatsu_graph_repart_c.h"
 #include "gedatsu_dlb_handler_c.h"
 #include "gedatsu_dlb_comm_nodal_c.h"
@@ -295,8 +294,8 @@ void gedatsu_dlb_update_V_R_1d(
 void gedatsu_dlb_update_C_1d(
   GEDATSU_DLB* dlb,
   int ndof,
-  double complex* var_org,
-  double complex* var_new)
+  double _Complex* var_org,
+  double _Complex* var_new)
 {
   int i, in, j;
   double tcomm;
@@ -335,8 +334,8 @@ void gedatsu_dlb_update_V_C_1d(
   GEDATSU_DLB* dlb,
   int* n_dof_list_in,
   int* n_dof_list_out,
-  double complex* var_org,
-  double complex* var_new)
+  double _Complex* var_org,
+  double _Complex* var_new)
 {
   int i, in, j;
   double tcomm;

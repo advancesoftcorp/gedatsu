@@ -180,8 +180,8 @@ void gedatsu_dlb_update_V_R_1d(
 void gedatsu_dlb_update_C_1d(
   GEDATSU_DLB* dlb,
   int ndof,
-  double complex* var_org,
-  double complex* var_new);
+  double _Complex* var_org,
+  double _Complex* var_new);
 
 /**
  * @brief 負荷分散：1次元複素数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ）
@@ -196,8 +196,8 @@ void gedatsu_dlb_update_V_C_1d(
   GEDATSU_DLB* dlb,
   int* n_dof_list_in,
   int* n_dof_list_out,
-  double complex* var_org,
-  double complex* var_new);
+  double _Complex* var_org,
+  double _Complex* var_new);
 
 #ifdef __cplusplus
 }

@@ -7,9 +7,16 @@ extern "C" {
 #endif
 
 #include "gedatsu_def_graph_c.h"
+#include "gedatsu_def_dlb_c.h"
 #include "gedatsu_graph_convert_c.h"
 #include "gedatsu_graph_merge_c.h"
 #include "gedatsu_graph_handler_c.h"
+#include "gedatsu_graph_repart_c.h"
+#include "gedatsu_dlb_comm_nodal_c.h"
+#include "gedatsu_dlb_comm_conn_c.h"
+#include "gedatsu_dlb_handler_c.h"
+#include "gedatsu_wrapper_metis_c.h"
+#include "gedatsu_wrapper_parmetis_c.h"
 
 /**
  * @defgroup graph_conv グラフデータ処理関数群（グラフデータ変換関数）
