@@ -11,7 +11,7 @@ contains
     implicit none
     type(gedatsu_graph) :: graph
     integer(kint), allocatable :: is_send_nodal_vertex(:)
-    integer(kint) :: n_send_conn
+    !integer(kint) :: n_send_conn
     integer(kint), allocatable :: is_send_conn(:)
     integer(kint) :: i, n_vertex, n_elem
 

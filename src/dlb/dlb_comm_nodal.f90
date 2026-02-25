@@ -57,7 +57,7 @@ contains
       call monolis_alloc_I_1d(update_db(i)%is_send_node, graph%n_vertex)
       call gedatsu_dlb_get_move_internal_vertex(graph, &
         update_db(i)%n_send_node, update_db(i)%is_send_node, &
-        domain_id_org, my_rank, i - 1)
+        domain_id_org, i - 1)
     enddo
 
     !## 内部節点のみの送信数を数える
@@ -146,7 +146,7 @@ contains
       if(i - 1 == my_rank) cycle
       call gedatsu_dlb_get_move_overlap_vertex(graph, &
         update_db(i)%n_send_node, update_db(i)%is_send_node, &
-        domain_id_org, my_rank, i - 1)
+        domain_id_org, i - 1)
     enddo
 
     do i = 1, comm_size
@@ -334,7 +334,7 @@ contains
 
   !> @ingroup group_dlb
   !> 内部計算点のうち、送信する計算点数の取得
-  subroutine gedatsu_dlb_get_move_internal_vertex(graph, n_move_vertex, is_move, domain_id_org, my_rank, did)
+  subroutine gedatsu_dlb_get_move_internal_vertex(graph, n_move_vertex, is_move, domain_id_org, did)
     implicit none
     !> [in] graph 構造体
     type(gedatsu_graph), intent(in) :: graph
@@ -345,7 +345,6 @@ contains
     !> [in] 元の領域番号
     integer(kint), intent(in) :: domain_id_org(:)
     !> [in] 領域番号
-    integer(kint), intent(in) :: my_rank
     integer(kint), intent(in) :: did
     integer(kint) :: i, j, in, jS, jE
     logical, allocatable :: is_external_neib(:)
@@ -379,7 +378,7 @@ contains
 
   !> @ingroup group_dlb
   !> 外部計算点のうち、送信する計算点数の取得
-  subroutine gedatsu_dlb_get_move_overlap_vertex(graph, n_move_vertex, is_move, domain_id_org, my_rank, did)
+  subroutine gedatsu_dlb_get_move_overlap_vertex(graph, n_move_vertex, is_move, domain_id_org, did)
     implicit none
     !> [in] graph 構造体
     type(gedatsu_graph), intent(in) :: graph
@@ -390,7 +389,6 @@ contains
     !> [in] 元の領域番号
     integer(kint), intent(in) :: domain_id_org(:)
     !> [in] 領域番号
-    integer(kint), intent(in) :: my_rank
     integer(kint), intent(in) :: did
     integer(kint) :: i, j, in, jS, jE
 

@@ -15,16 +15,16 @@ contains
 
   subroutine gedatsu_graph_repartition_test()
     implicit none
-    type(gedatsu_graph) :: graph
-    type(monolis_COM) :: COM
+    !type(gedatsu_graph) :: graph
+    !type(monolis_COM) :: COM
 
     !call gedatsu_graph_repartition(graph, COM)
   end subroutine gedatsu_graph_repartition_test
 
   subroutine gedatsu_graph_repartition_with_weight_test()
     implicit none
-    type(gedatsu_graph) :: graph
-    type(monolis_COM) :: COM
+    !type(gedatsu_graph) :: graph
+    !type(monolis_COM) :: COM
 
     !call gedatsu_graph_repartition_with_weight(graph, COM)
   end subroutine gedatsu_graph_repartition_with_weight_test

@@ -40,7 +40,7 @@ contains
   subroutine gedatsu_dlb_get_n_move_internal_vertex_test()
     implicit none
     type(gedatsu_graph) :: graph
-    integer(kint) :: n_move_vertex
+    !integer(kint) :: n_move_vertex
     integer(kint), allocatable :: is_move(:)
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint) :: i, n_vertex
@@ -91,7 +91,7 @@ contains
   subroutine gedatsu_dlb_get_n_move_overlap_vertex_test()
     implicit none
     type(gedatsu_graph) :: graph
-    integer(kint) :: n_move_vertex
+    !integer(kint) :: n_move_vertex
     integer(kint), allocatable :: is_move(:)
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint) :: i, n_vertex
@@ -149,7 +149,7 @@ contains
     type(gedatsu_graph) :: graph
     type(gedatsu_update_db), allocatable :: update_db(:)
     type(monolis_COM) :: COM
-    integer(kint) :: i, n_vertex, comm_size
+    integer(kint) :: n_vertex, comm_size
 
     write(*,"(a)")"gedatsu_dlb_create_perm_array_test"
 

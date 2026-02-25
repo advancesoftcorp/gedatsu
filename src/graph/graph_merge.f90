@@ -36,7 +36,7 @@ contains
     integer(kint), intent(in) :: order_type
 
     integer(kint) :: i, j, k, iS, iE, val, idx, tmp
-    integer(kint) :: n_vertex, n_internal_vertex, n_overlap_vertex, n_vertex_uniq, n_edge
+    integer(kint) :: n_vertex, n_internal_vertex, n_overlap_vertex, n_edge
     integer(kint), allocatable :: vertex_id(:), internal_vertex_id(:), overlap_vertex_id(:), vertex_id_notsorted(:), edge(:,:)
     logical, allocatable :: is_internal(:), is_already_count_overlap(:)
 
