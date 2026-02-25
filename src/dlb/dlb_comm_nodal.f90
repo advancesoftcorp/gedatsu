@@ -136,7 +136,6 @@ contains
 
     !# 条件 (4) によるオーバーラップ節点の判定
     !# グローバル ID を通信して標準通信テーブルを構築
-
     do i = 1, comm_size
       if(i - 1 == my_rank) cycle
       update_db(i)%n_send_node = 0
@@ -367,8 +366,7 @@ contains
     enddo
 
     do i = 1, graph%n_internal_vertex
-      if(domain_id_org(i) == my_rank .and. graph%vertex_domain_id(i) == did &
-         .and. .not. is_external_neib(i))then
+      if(graph%vertex_domain_id(i) == did .and. .not. is_external_neib(i))then
         is_move(i) = 1
       endif
     enddo
@@ -395,30 +393,33 @@ contains
     integer(kint), intent(in) :: my_rank
     integer(kint), intent(in) :: did
     integer(kint) :: i, j, in, jS, jE
-    logical, allocatable :: is_internal_neib(:)
 
-    call monolis_alloc_L_1d(is_internal_neib, graph%n_vertex)
-    is_internal_neib = .false.
+    is_move = 0
 
     do i = 1, graph%n_vertex
-      if(graph%vertex_domain_id(i) /= did) cycle
-      jS = graph%index(i) + 1
-      jE = graph%index(i + 1)
-      do j = jS, jE
-        in = graph%item(j)
-        is_internal_neib(in) = .true.
-      enddo
+      if(domain_id_org(i) /= did .and. graph%vertex_domain_id(i) == did)then
+        jS = graph%index(i) + 1
+        jE = graph%index(i + 1)
+        do j = jS, jE
+          in = graph%item(j)
+          is_move(in) = 1
+        enddo
+      endif
     enddo
 
-    do i = 1, graph%n_internal_vertex
-      if(graph%vertex_domain_id(i) == my_rank .and. is_internal_neib(i))then
-        is_move(i) = 1
+    do i = 1, graph%n_vertex
+      if(domain_id_org(i) == did .or. graph%vertex_domain_id(i) == did)then
+          is_move(i) = 0
       endif
     enddo
 
     n_move_vertex = 0
     do i = 1, graph%n_internal_vertex
       if(is_move(i) == 1) n_move_vertex = n_move_vertex + 1
+    enddo
+
+    do i = graph%n_internal_vertex + 1, graph%n_vertex
+      is_move(i) = 0
     enddo
   end subroutine gedatsu_dlb_get_move_overlap_vertex
 
@@ -453,8 +454,12 @@ contains
     enddo
 
     n_stay_vertex = 0
-    do i = 1, graph%n_vertex
+    do i = 1, graph%n_internal_vertex
       if(is_stay(i)) n_stay_vertex = n_stay_vertex + 1
+    enddo
+
+    do i = graph%n_internal_vertex + 1, graph%n_vertex
+      is_stay(i) = .false.
     enddo
   end subroutine gedatsu_dlb_get_stay_overlap_vertex
 
