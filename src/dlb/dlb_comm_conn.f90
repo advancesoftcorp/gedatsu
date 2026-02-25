@@ -68,10 +68,6 @@ contains
       endif
     enddo
 
-write(100+my_rank, *)"n_stay", n_stay
-write(100+my_rank, *)"is_stay_conn"
-write(100+my_rank, *)is_stay_conn
-
     !# 条件 (2) による要素の判定
     call monolis_alloc_L_1d(is_internal_conn, dlb_conn%old%n_vertex)
 
@@ -83,21 +79,14 @@ write(100+my_rank, *)is_stay_conn
       graph%item, &
       is_internal_conn)
 
-write(100+my_rank, *)"is_internal_conn"
-write(100+my_rank, *)is_internal_conn
-
     do i = 1, comm_size
       if(my_rank == i - 1) cycle
-
       !# 各領域番号に送る要素数を格納
       call monolis_alloc_I_1d(update_db(i)%is_send_node, graph%n_vertex)
       call gedatsu_dlb_get_move_connectivity(graph, &
         update_db(i)%n_send_node, update_db(i)%is_send_node, &
         is_internal_conn, dlb_node%old%vertex_domain_id, i - 1)
-write(100+my_rank, *)"update_db(i)%is_send_node", update_db(i)%is_send_node
     enddo
-
-call flush()
 
     !# 送信計算要素の全体の送信個数取得
     call monolis_alloc_I_1d(send_n_list, comm_size)
@@ -174,10 +163,6 @@ call flush()
     dlb_conn%new%n_internal_vertex = n_stay + n_item
     dlb_conn%new%n_vertex = n_stay + n_item
 
-write(100+my_rank, *)"dlb_conn%new%n_vertex", n_stay, n_item
-write(100+my_rank, *)dlb_conn%new%n_vertex
-call flush()
-
     !# conn グローバル id アップデート
     call monolis_alloc_I_1d(vertex_id_tmp, dlb_conn%new%n_vertex)
 
@@ -194,13 +179,6 @@ call flush()
        & dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
        & dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
        & dlb_conn%old%vertex_id, vertex_id_tmp, 1, dlb_conn%COM_internal%comm)
-
-write(100+my_rank, *)"dlb_conn%COM_internal%recv_item"
-write(100+my_rank, *)dlb_conn%COM_internal%recv_item
-
-write(100+my_rank, *)"vertex_id_tmp"
-write(100+my_rank, *)vertex_id_tmp
-call flush()
 
     !# 重複削除・通信テーブル更新
     call monolis_alloc_L_1d(is_used, dlb_conn%new%n_vertex)
@@ -243,8 +221,6 @@ call flush()
     dlb_conn%new%n_internal_vertex = n_item_valid
     dlb_conn%new%n_vertex = n_item_valid
 
-write(100+my_rank, *)"n_item_valid", n_item_valid
-
     call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
 
     in = 0
@@ -260,13 +236,6 @@ write(100+my_rank, *)"n_item_valid", n_item_valid
        & dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
        & dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
        & dlb_conn%old%vertex_id, dlb_conn%new%vertex_id, 1, dlb_conn%COM_internal%comm)
-
-write(100+my_rank, *)"dlb_conn%COM_internal%recv_item"
-write(100+my_rank, *)dlb_conn%COM_internal%recv_item
-
-write(100+my_rank, *)"dlb_conn%new%vertex_id"
-write(100+my_rank, *)dlb_conn%new%vertex_id
-call flush()
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
 
   !> @ingroup group_dlb

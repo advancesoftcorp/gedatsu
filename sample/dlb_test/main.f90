@@ -112,8 +112,6 @@ program dlb_test
 
   node_org%vertex_domain_id = dlb_node%old%vertex_domain_id
   dlb_node%old%n_vertex = node_org%n_vertex
-  
-  !write(*,*)"node_org%vertex_domain_id", node_org%vertex_domain_id
 
   !# 負荷分散（データ再配置）のための通信テーブル作成
   write(*,*)"gedatsu_dlb_construct_nodal_graph_manager"
@@ -121,14 +119,6 @@ program dlb_test
     dlb_node, &
     node_org, &
     COM)
-
-  do i = 1, mesh%n_elem
-    do j = 1, 4
-      write(100+my_rank,"(i3,$)")mesh%node_gid(mesh%elem(j,i))
-    enddo
-    write(100+my_rank,*)""
-  enddo
-  call flush()
 
   write(*,*)"gedatsu_dlb_construct_connectivity_graph_manager"
   call gedatsu_dlb_construct_connectivity_graph_manager( &
@@ -158,26 +148,12 @@ program dlb_test
     mesh%n_local_node, &
     mesh%elem)
 
-!  write(100+my_rank, *)"id A"
-!  write(100+my_rank, *)mesh%node_gid
-
   !# データ再配置（節点データ）
   call mnsolid_var_dlb_update_I_1d( &
     dlb_node, &
     1, &
     mesh%node_gid)
 
-!  write(100+my_rank, *)"id B"
-!  write(100+my_rank, *)mesh%node_gid
-
-  do i = 1, mesh%n_elem
-    do j = 1, 4
-      write(100+my_rank,"(i3,$)")mesh%node_gid(mesh%elem(j,i))
-    enddo
-    write(100+my_rank,*)""
-  enddo
-
-call flush()
   !# データ再配置（要素データ）
   !call mnsolid_var_dlb_update_elem( &
   !  dlb_conn, &
