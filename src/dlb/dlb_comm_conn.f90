@@ -23,14 +23,16 @@ contains
     type(monolis_COM), intent(in) :: COM
     type(gedatsu_update_db), allocatable :: update_db(:)
     integer(kint) :: i, j, in, jn, jS, jE, n_item, comm_size, my_rank
-    !integer(kint) :: n_node
-    integer(kint) :: n_stay
+    integer(kint) :: n_stay, n_item_valid, idx
     logical :: is_stay
     integer(kint), allocatable :: domain_id_org(:)
     integer(kint), allocatable :: send_n_list(:)
     integer(kint), allocatable :: recv_n_list(:)
+    integer(kint), allocatable :: vertex_id_tmp(:)
     integer(kint), allocatable :: valid_id(:)
     logical, allocatable :: is_stay_conn(:)
+    logical, allocatable :: is_internal_conn(:)
+    logical, allocatable :: is_used(:)
 
     !# MPI情報の取得
     my_rank = monolis_mpi_get_local_my_rank(COM%comm)
@@ -66,7 +68,24 @@ contains
       endif
     enddo
 
-    !# 条件 (2) (3) による要素の判定
+write(100+my_rank, *)"n_stay", n_stay
+write(100+my_rank, *)"is_stay_conn"
+write(100+my_rank, *)is_stay_conn
+
+    !# 条件 (2) による要素の判定
+    call monolis_alloc_L_1d(is_internal_conn, dlb_conn%old%n_vertex)
+
+    call monolis_get_bool_list_of_internal_connetivity( &
+      COM, &
+      dlb_node%old%n_vertex, &
+      graph%n_vertex, &
+      graph%index, &
+      graph%item, &
+      is_internal_conn)
+
+write(100+my_rank, *)"is_internal_conn"
+write(100+my_rank, *)is_internal_conn
+
     do i = 1, comm_size
       if(my_rank == i - 1) cycle
 
@@ -74,8 +93,11 @@ contains
       call monolis_alloc_I_1d(update_db(i)%is_send_node, graph%n_vertex)
       call gedatsu_dlb_get_move_connectivity(graph, &
         update_db(i)%n_send_node, update_db(i)%is_send_node, &
-        domain_id_org, dlb_node%old%vertex_domain_id, my_rank, i - 1)
+        is_internal_conn, dlb_node%old%vertex_domain_id, i - 1)
+write(100+my_rank, *)"update_db(i)%is_send_node", update_db(i)%is_send_node
     enddo
+
+call flush()
 
     !# 送信計算要素の全体の送信個数取得
     call monolis_alloc_I_1d(send_n_list, comm_size)
@@ -152,7 +174,77 @@ contains
     dlb_conn%new%n_internal_vertex = n_stay + n_item
     dlb_conn%new%n_vertex = n_stay + n_item
 
+write(100+my_rank, *)"dlb_conn%new%n_vertex", n_stay, n_item
+write(100+my_rank, *)dlb_conn%new%n_vertex
+call flush()
+
     !# conn グローバル id アップデート
+    call monolis_alloc_I_1d(vertex_id_tmp, dlb_conn%new%n_vertex)
+
+    in = 0
+    do i = 1, graph%n_vertex
+      if(is_stay_conn(i))then
+        in = in + 1
+        vertex_id_tmp(in) = dlb_conn%old%vertex_id(i)
+      endif
+    enddo
+
+    call monolis_SendRecv_I(dlb_conn%COM_internal%send_n_neib, dlb_conn%COM_internal%send_neib_pe, &
+       & dlb_conn%COM_internal%recv_n_neib, dlb_conn%COM_internal%recv_neib_pe, &
+       & dlb_conn%COM_internal%send_index, dlb_conn%COM_internal%send_item, &
+       & dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
+       & dlb_conn%old%vertex_id, vertex_id_tmp, 1, dlb_conn%COM_internal%comm)
+
+write(100+my_rank, *)"dlb_conn%COM_internal%recv_item"
+write(100+my_rank, *)dlb_conn%COM_internal%recv_item
+
+write(100+my_rank, *)"vertex_id_tmp"
+write(100+my_rank, *)vertex_id_tmp
+call flush()
+
+    !# 重複削除・通信テーブル更新
+    call monolis_alloc_L_1d(is_used, dlb_conn%new%n_vertex)
+
+    call monolis_alloc_I_1d(valid_id, dlb_conn%new%n_vertex)
+    valid_id = vertex_id_tmp
+    call monolis_qsort_I_1d(valid_id, 1, dlb_conn%new%n_vertex)
+    n_item_valid = n_item
+    call monolis_get_uniq_array_I(valid_id, dlb_conn%new%n_vertex, n_item_valid)
+
+    do i = 1, graph%n_vertex
+      if(is_stay_conn(i))then
+        in = dlb_conn%old%vertex_id(i)
+        call monolis_bsearch_I(valid_id, 1, n_item_valid, in, idx)
+        if(is_used(idx)) stop "ERROR in gedatsu_dlb_get_conn_graph_comm_table"
+        is_used(idx) = .true.
+      endif
+    enddo
+
+    do i = 1, dlb_conn%COM_internal%recv_index(dlb_conn%COM_internal%recv_n_neib + 1)
+      j = dlb_conn%COM_internal%recv_item(i)
+      jn = vertex_id_tmp(j)
+      call monolis_bsearch_I(valid_id, 1, n_item_valid, jn, idx)
+
+      if(is_used(idx))then
+        dlb_conn%COM_internal%recv_item(i) = -1
+      else
+        is_used(idx) = .true.
+      endif
+    enddo
+
+    in = n_stay
+    do i = 1, dlb_conn%COM_internal%recv_index(dlb_conn%COM_internal%recv_n_neib + 1)
+      if(dlb_conn%COM_internal%recv_item(i) == -1) cycle
+      in = in + 1
+      dlb_conn%COM_internal%recv_item(i) = in
+    enddo
+
+    !# 重複を除去した要素の構成
+    dlb_conn%new%n_internal_vertex = n_item_valid
+    dlb_conn%new%n_vertex = n_item_valid
+
+write(100+my_rank, *)"n_item_valid", n_item_valid
+
     call monolis_alloc_I_1d(dlb_conn%new%vertex_id, dlb_conn%new%n_vertex)
 
     in = 0
@@ -169,16 +261,12 @@ contains
        & dlb_conn%COM_internal%recv_index, dlb_conn%COM_internal%recv_item, &
        & dlb_conn%old%vertex_id, dlb_conn%new%vertex_id, 1, dlb_conn%COM_internal%comm)
 
-    !# 重複チェック（この段階で要素 ID の重複はない）
-    call monolis_alloc_I_1d(valid_id, dlb_conn%new%n_vertex)
-    valid_id = dlb_conn%new%vertex_id
-    call monolis_qsort_I_1d(valid_id, 1, dlb_conn%new%n_vertex)
-    call monolis_get_uniq_array_I(valid_id, dlb_conn%new%n_vertex, n_item)
-    if(n_item /= dlb_conn%new%n_vertex)then
-      write(*,*) "ERROR: gedatsu_dlb_get_conn_graph_comm_table on", monolis_mpi_get_global_my_rank()
-      write(*,*) "Global ID duplication:"
-      stop
-    endif
+write(100+my_rank, *)"dlb_conn%COM_internal%recv_item"
+write(100+my_rank, *)dlb_conn%COM_internal%recv_item
+
+write(100+my_rank, *)"dlb_conn%new%vertex_id"
+write(100+my_rank, *)dlb_conn%new%vertex_id
+call flush()
   end subroutine gedatsu_dlb_get_conn_graph_comm_table
 
   !> @ingroup group_dlb
@@ -434,7 +522,7 @@ contains
   !> @ingroup group_dlb
   !> TBA
   subroutine gedatsu_dlb_get_move_connectivity(graph, &
-    & n_send_conn, is_send_conn, domain_id_org, domain_id_new, my_rank, did)
+    & n_send_conn, is_send_conn, is_internal, domain_id_new, did)
     implicit none
     !> [in] graph 構造体
     type(gedatsu_graph), intent(in) :: graph
@@ -443,29 +531,29 @@ contains
     !> [in] 通信する要素のフラグ
     integer(kint) :: is_send_conn(:)
     !>
-    integer(kint) :: domain_id_org(:)
+    logical :: is_internal(:)
+    !>
     integer(kint) :: domain_id_new(:)
-    !> [in] 通信する要素のフラグ
-    integer(kint) :: my_rank
     !> [in] 通信する要素のフラグ
     integer(kint) :: did
     integer(kint) :: i, j, jS, jE, jn
-    logical :: is_all_in_bf
     logical :: is_move
 
     is_send_conn = 0
 
     do i = 1, graph%n_vertex
+      if(.not. is_internal(i)) cycle
       jS = graph%index(i) + 1
       jE = graph%index(i + 1)
       is_move = .false.
-      is_all_in_bf = .true.
-      do j = jS, jE
+      aa:do j = jS, jE
         jn = graph%item(j)
-        if(domain_id_new(jn) == did) is_move = .true.
-        if(domain_id_org(jn) /= my_rank) is_all_in_bf = .false.
-      enddo
-      if(is_move .and. is_all_in_bf) is_send_conn(i) = 1
+        if(domain_id_new(jn) == did)then
+          is_move = .true.
+          exit aa
+        endif
+      enddo aa
+      if(is_move) is_send_conn(i) = 1
     enddo
 
     n_send_conn = 0

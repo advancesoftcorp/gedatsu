@@ -22,7 +22,7 @@ program dlb_test
   type(gedatsu_graph) :: conn_new
   type(monolis_COM) :: COM
   character(monolis_charlen) :: fname
-  integer(kint) :: no_use, i, total, in
+  integer(kint) :: no_use, i, j, total, in, my_rank
   integer(kint), allocatable :: tmp(:)
   integer(kint), allocatable :: node_wgt(:,:), edge_wgt(:,:)
   integer(kint), allocatable :: var_org(:), var_new(:)
@@ -30,6 +30,8 @@ program dlb_test
   call monolis_mpi_initialize()
   call gedatsu_dlb_initialize(dlb_node)
   call gedatsu_dlb_initialize(dlb_conn)
+
+  my_rank = monolis_mpi_get_global_my_rank()
 
   !> IO section
   call monolis_com_initialize_by_parted_files(COM, monolis_mpi_get_global_comm(), &
@@ -120,6 +122,14 @@ program dlb_test
     node_org, &
     COM)
 
+  do i = 1, mesh%n_elem
+    do j = 1, 4
+      write(100+my_rank,"(i3,$)")mesh%node_gid(mesh%elem(j,i))
+    enddo
+    write(100+my_rank,*)""
+  enddo
+  call flush()
+
   write(*,*)"gedatsu_dlb_construct_connectivity_graph_manager"
   call gedatsu_dlb_construct_connectivity_graph_manager( &
     dlb_node, &
@@ -148,12 +158,26 @@ program dlb_test
     mesh%n_local_node, &
     mesh%elem)
 
-  !# データ再配置（節点データ）
-  !call mnsolid_var_dlb_update_node( &
-  !  dlb_node, &
-  !  mesh, &
-  !  var)
+!  write(100+my_rank, *)"id A"
+!  write(100+my_rank, *)mesh%node_gid
 
+  !# データ再配置（節点データ）
+  call mnsolid_var_dlb_update_I_1d( &
+    dlb_node, &
+    1, &
+    mesh%node_gid)
+
+!  write(100+my_rank, *)"id B"
+!  write(100+my_rank, *)mesh%node_gid
+
+  do i = 1, mesh%n_elem
+    do j = 1, 4
+      write(100+my_rank,"(i3,$)")mesh%node_gid(mesh%elem(j,i))
+    enddo
+    write(100+my_rank,*)""
+  enddo
+
+call flush()
   !# データ再配置（要素データ）
   !call mnsolid_var_dlb_update_elem( &
   !  dlb_conn, &
@@ -161,4 +185,27 @@ program dlb_test
   !  var, &
 
   call monolis_mpi_finalize()
+
+contains
+
+  subroutine mnsolid_var_dlb_update_I_1d(dlb, n_dof, var)
+    implicit none
+    !> [in] dlb 構造体
+    type(gedatsu_dlb) :: dlb
+    integer(kint) :: n_dof
+    integer(kint), allocatable :: var(:)
+    integer(kint), allocatable :: temp(:)
+    integer(kint) :: n_org, n_new
+
+    call gedatsu_dlb_get_old_n_vertex(dlb, n_org)
+    call gedatsu_dlb_get_new_n_vertex(dlb, n_new)
+
+    call monolis_alloc_I_1d(temp, n_org*n_dof)
+    temp = var
+    call monolis_dealloc_I_1d(var)
+    call monolis_alloc_I_1d(var, n_new*n_dof)
+
+    call gedatsu_dlb_update_I_1d(dlb, n_dof, temp, var)
+  end subroutine mnsolid_var_dlb_update_I_1d
+
 end program dlb_test

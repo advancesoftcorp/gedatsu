@@ -410,14 +410,14 @@ contains
       enddo
     enddo
 
-    do i = 1, graph%n_vertex
-      if(domain_id_org(i) == my_rank .and. graph%vertex_domain_id(i) == my_rank .and. is_internal_neib(i))then
+    do i = 1, graph%n_internal_vertex
+      if(graph%vertex_domain_id(i) == my_rank .and. is_internal_neib(i))then
         is_move(i) = 1
       endif
     enddo
 
     n_move_vertex = 0
-    do i = 1, graph%n_vertex
+    do i = 1, graph%n_internal_vertex
       if(is_move(i) == 1) n_move_vertex = n_move_vertex + 1
     enddo
   end subroutine gedatsu_dlb_get_move_overlap_vertex
