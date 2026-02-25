@@ -154,6 +154,15 @@ program dlb_test
     1, &
     mesh%node_gid)
 
+write(100+my_rank,*)"mesh%n_elem", mesh%n_elem
+do i = 1, mesh%n_elem
+  do j = 1, 4
+    write(100+my_rank,"(i3,$)")mesh%node_gid(mesh%elem(j,i))
+  enddo
+  write(100+my_rank,*)""
+enddo
+call flush()
+
   !# データ再配置（要素データ）
   !call mnsolid_var_dlb_update_elem( &
   !  dlb_conn, &

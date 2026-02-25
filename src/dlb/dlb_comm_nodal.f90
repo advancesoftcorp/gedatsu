@@ -396,30 +396,23 @@ contains
 
     is_move = 0
 
-    do i = 1, graph%n_vertex
+    !# 更新後の rank_n の外点
+    do i = 1, graph%n_internal_vertex
       if(domain_id_org(i) /= did .and. graph%vertex_domain_id(i) == did)then
         jS = graph%index(i) + 1
         jE = graph%index(i + 1)
         do j = jS, jE
           in = graph%item(j)
-          is_move(in) = 1
+          if(graph%vertex_domain_id(in) /= did)then
+            is_move(in) = 1
+          endif
         enddo
       endif
     enddo
 
-    do i = 1, graph%n_vertex
-      if(domain_id_org(i) == did .or. graph%vertex_domain_id(i) == did)then
-          is_move(i) = 0
-      endif
-    enddo
-
     n_move_vertex = 0
-    do i = 1, graph%n_internal_vertex
+    do i = 1, graph%n_vertex
       if(is_move(i) == 1) n_move_vertex = n_move_vertex + 1
-    enddo
-
-    do i = graph%n_internal_vertex + 1, graph%n_vertex
-      is_move(i) = 0
     enddo
   end subroutine gedatsu_dlb_get_move_overlap_vertex
 
@@ -454,12 +447,8 @@ contains
     enddo
 
     n_stay_vertex = 0
-    do i = 1, graph%n_internal_vertex
+    do i = 1, graph%n_vertex
       if(is_stay(i)) n_stay_vertex = n_stay_vertex + 1
-    enddo
-
-    do i = graph%n_internal_vertex + 1, graph%n_vertex
-      is_stay(i) = .false.
     enddo
   end subroutine gedatsu_dlb_get_stay_overlap_vertex
 

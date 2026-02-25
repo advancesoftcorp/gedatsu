@@ -138,7 +138,7 @@ program dlb_test
 
   call monolis_dealloc_I_2d(mesh%elem)
 
-  write(*,*)"gedatsu_convert_connectivity_graph_to_simple_mesh"
+  write(*,*)"gedatsu_convert_connectivity_graph_to_simple_mesh", my_rank
   call gedatsu_convert_connectivity_graph_to_simple_mesh( &
     conn_new%n_vertex, &
     conn_new%index, &
@@ -153,6 +153,15 @@ program dlb_test
     dlb_node, &
     1, &
     mesh%node_gid)
+
+write(100+my_rank,*)"mesh%n_elem", mesh%n_elem
+do i = 1, mesh%n_elem
+  do j = 1, 4
+    write(100+my_rank,"(i3,$)")mesh%node_gid(mesh%elem(j,i))
+  enddo
+  write(100+my_rank,*)""
+enddo
+call flush()
 
   !# データ再配置（要素データ）
   !call mnsolid_var_dlb_update_elem( &
