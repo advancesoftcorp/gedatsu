@@ -160,7 +160,6 @@ contains
 
     call monolis_get_sequence_array_I(dlb_conn%COM_internal%recv_item, n_item, n_stay + 1, 1)
 
-    dlb_conn%new%n_internal_vertex = n_stay + n_item
     dlb_conn%new%n_vertex = n_stay + n_item
 
     !# conn グローバル id アップデート
@@ -280,7 +279,7 @@ contains
     !> [in] COM 構造体
     type(monolis_COM), intent(in) :: COM
     integer(kint) :: i, j, jS, jE, in, jn, lid, n_remain, n_recv, n_send
-    integer(kint) :: n_send_edge, n_recv_edge, n_total_edge
+    integer(kint) :: n_send_edge, n_recv_edge, n_total_edge, n_recv_valid, n_recv_edge_valid
     integer(kint), allocatable :: send_conn_gid(:)
     integer(kint), allocatable :: recv_conn_gid(:)
     integer(kint), allocatable :: send_edge_index(:)
@@ -402,8 +401,18 @@ contains
     graph_tmp%item = recv_edge_item
 
     !# (3) graph_new に graph_tmp を足す（グローバル節点番号）
-    graph_new%n_vertex = n_remain + n_recv
-    n_total_edge = n_total_edge + n_recv_edge
+    n_recv_valid = 0
+    n_recv_edge_valid = 0
+
+    do i = 1, n_recv
+      if(dlb_conn%COM_internal%recv_item(i) /= -1)then
+        n_recv_valid = n_recv_valid + 1
+        n_recv_edge_valid = n_recv_edge_valid + recv_edge_index(i + 1) - recv_edge_index(i)
+      endif
+    enddo
+
+    graph_new%n_vertex = n_remain + n_recv_valid
+    n_total_edge = n_total_edge + n_recv_edge_valid
 
     call monolis_alloc_I_1d(graph_new%vertex_id, graph_new%n_vertex)
     call monolis_alloc_I_1d(graph_new%index, graph_new%n_vertex + 1)
@@ -430,6 +439,8 @@ contains
     
     !# 受信した要素を追加
     do i = 1, n_recv
+      if(dlb_conn%COM_internal%recv_item(i) == -1) cycle
+
       in = in + 1
       graph_new%vertex_id(in) = graph_tmp%vertex_id(i)
       
