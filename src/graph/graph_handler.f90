@@ -481,34 +481,66 @@ contains
     !> [out] グラフエッジ
     integer(kint), intent(out) :: edge(:,:)
     integer(kint) :: i, j, jS, jE, gid, idx1, idx2, lid1, lid2
-    integer(kint) :: n_edge, n1, n2, n_vertex
+    integer(kint) :: n_edge, n1, n2, n_vertex, nid
     integer(kint), allocatable :: ids(:)
     integer(kint), allocatable :: perm(:)
     logical, allocatable :: is_in(:)
     logical, allocatable :: is_border(:)
+    logical :: is_find
 
-    call gedatsu_graph_get_n_vertex_in_internal_region(graph, domain_id, n1)
+    call monolis_alloc_L_1d(is_in, graph%n_vertex)
+    call monolis_alloc_L_1d(is_border, graph%n_vertex)
 
-    call gedatsu_graph_get_n_vertex_in_overlap_region(graph, domain_id, n2)
+    !> 1パスで is_in, is_border フラグと内部ノード数を同時に構築
+    is_in = .false.
+    is_border = .false.
+    n1 = 0
+    do i = 1, graph%n_vertex
+      if(graph%vertex_domain_id(i) /= domain_id) cycle
+      n1 = n1 + 1
+      jS = graph%index(i) + 1
+      jE = graph%index(i + 1)
+      is_find = .false.
+      do j = jS, jE
+        nid = graph%item(j)
+        if(graph%vertex_domain_id(nid) == domain_id) cycle
+        is_in(nid) = .true.
+        is_find = .true.
+      enddo
+      if(is_find) is_border(i) = .true.
+    enddo
+
+    !> オーバーラップノード数をカウント
+    n2 = 0
+    do i = 1, graph%n_vertex
+      if(is_in(i)) n2 = n2 + 1
+    enddo
 
     n_vertex = n1 + n2
 
     call monolis_alloc_I_1d(ids, n_vertex)
 
-    call gedatsu_graph_get_vertex_id_in_internal_region(graph, domain_id, ids(1:n1))
-
-    call gedatsu_graph_get_vertex_id_in_overlap_region(graph, domain_id, ids(n1+1:n_vertex))
+    !> 内部ノード ID とオーバーラップノード ID を1パスで収集
+    n1 = 0
+    n2 = 0
+    do i = 1, graph%n_vertex
+      if(graph%vertex_domain_id(i) == domain_id)then
+        n1 = n1 + 1
+        ids(n1) = graph%vertex_id(i)
+      endif
+    enddo
+    do i = 1, graph%n_vertex
+      if(is_in(i))then
+        n2 = n2 + 1
+        ids(n1 + n2) = graph%vertex_id(i)
+      endif
+    enddo
 
     call monolis_alloc_I_1d(perm, n_vertex)
 
     call monolis_get_sequence_array_I(perm, n_vertex, 1, 1)
 
     call monolis_qsort_I_2d(ids, perm, 1, n_vertex)
-
-    call monolis_alloc_L_1d(is_in, graph%n_vertex)
-    call monolis_alloc_L_1d(is_border, graph%n_vertex)
-
-    call gedatsu_graph_get_flag_in_subdomain(graph, domain_id, is_in, is_border)
 
     n_edge = 0
     do i = 1, graph%n_vertex
@@ -741,33 +773,56 @@ contains
     implicit none
     !> [in,out] graph 構造体
     type(gedatsu_graph), intent(inout) :: graph
-    integer(kint) :: i, iS, iE, len, len_uniq
-    integer(kint), allocatable :: index_(:), item(:), item_tmp(:)
+    integer(kint) :: i, iS, iE, len, len_uniq, pos, n_edge_all
+    integer(kint), allocatable :: index_(:), item(:), item_tmp(:), new_item(:)
+
+    n_edge_all = graph%index(graph%n_vertex+1)
 
     call monolis_alloc_I_1d(index_, graph%n_vertex+1)
-    call monolis_alloc_I_1d(item, graph%index(graph%n_vertex+1))
+    call monolis_alloc_I_1d(item, n_edge_all)
 
     index_(:) = graph%index(:)
     item(:) = graph%item(:)
 
-    call monolis_dealloc_I_1d(graph%item)
-
+    !> 1パス目: 各ノードのソート・重複除去で新しい index を計算
     do i = 1, graph%n_vertex
       iS = index_(i)+1
       iE = index_(i+1)
       len = iE - iS + 1
 
-      call monolis_dealloc_I_1d(item_tmp)
-      call monolis_alloc_I_1d(item_tmp, len)
-      item_tmp(1:len) = item(iS:iE)
+      if(len > 0)then
+        call monolis_qsort_I_1d(item, iS, iE)
+        call monolis_get_uniq_array_I(item(iS:iE), len, len_uniq)
+      else
+        len_uniq = 0
+      endif
 
-      call monolis_qsort_I_1d(item_tmp, 1, len)
-      call monolis_get_uniq_array_I(item_tmp, len, len_uniq)
-
-      call monolis_append_I_1d(graph%item, len_uniq, item_tmp)
       graph%index(i+1) = graph%index(i) + len_uniq
     enddo
 
+    !> 新しい item 配列を一括確保
+    call monolis_dealloc_I_1d(graph%item)
+    call monolis_alloc_I_1d(graph%item, graph%index(graph%n_vertex+1))
+
+    !> 2パス目: 重複除去済みデータを新しい item にコピー
+    pos = 0
+    do i = 1, graph%n_vertex
+      iS = index_(i)+1
+      iE = index_(i+1)
+      len = iE - iS + 1
+
+      if(len > 0)then
+        call monolis_dealloc_I_1d(item_tmp)
+        call monolis_alloc_I_1d(item_tmp, len)
+        item_tmp(1:len) = item(iS:iE)
+
+        call monolis_qsort_I_1d(item_tmp, 1, len)
+        call monolis_get_uniq_array_I(item_tmp, len, len_uniq)
+
+        graph%item(pos+1:pos+len_uniq) = item_tmp(1:len_uniq)
+        pos = pos + len_uniq
+      endif
+    enddo
   end subroutine gedatsu_graph_delete_dupulicate_edge
 
 end module mod_gedatsu_graph_handler
