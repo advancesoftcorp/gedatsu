@@ -640,8 +640,8 @@ contains
     integer(kint), intent(in) :: edge(:,:)
     !> [in] グラフの隣接ノード情報を昇順ソートするフラグ
     logical :: is_sort
-    integer(kint) :: n_edge_all, n_edge_cur, i, j, jS, jE
-    integer(kint), allocatable :: edge_all(:,:)
+    integer(kint) :: n_edge_all, n_edge_cur, i, j, e1, e2, jS, jE, pos
+    integer(kint), allocatable :: new_item(:), add_count(:), add_pos(:)
 
     if(n_edge < 1)then
       call monolis_std_error_string("gedatsu_graph_add_edge")
@@ -650,26 +650,60 @@ contains
     endif
 
     n_edge_cur = graph%index(graph%n_vertex + 1)
-
     n_edge_all = n_edge_cur + n_edge
 
-    call monolis_alloc_I_2d(edge_all, 2, n_edge_all)
+    !> 各ノードに追加するエッジ数をカウント
+    call monolis_alloc_I_1d(add_count, graph%n_vertex)
+    do i = 1, n_edge
+      e1 = edge(1, i)
+      add_count(e1) = add_count(e1) + 1
+    enddo
 
+    !> 新しい item 配列を構築
+    call monolis_alloc_I_1d(new_item, n_edge_all)
+    call monolis_alloc_I_1d(add_pos, graph%n_vertex)
+
+    !> 既存のエッジを新しい位置にコピーし、追加エッジの挿入位置を記録
+    pos = 0
     do i = 1, graph%n_vertex
       jS = graph%index(i) + 1
       jE = graph%index(i + 1)
       do j = jS, jE
-        edge_all(1,j) = i
-        edge_all(2,j) = graph%item(j)
+        pos = pos + 1
+        new_item(pos) = graph%item(j)
       enddo
+      add_pos(i) = pos + 1
+      pos = pos + add_count(i)
     enddo
 
+    !> 新しいエッジを挿入
     do i = 1, n_edge
-      edge_all(1,n_edge_cur + i) = edge(1,i)
-      edge_all(2,n_edge_cur + i) = edge(2,i)
+      e1 = edge(1, i)
+      e2 = edge(2, i)
+      new_item(add_pos(e1)) = e2
+      add_pos(e1) = add_pos(e1) + 1
     enddo
 
-    call gedatsu_graph_set_edge(graph, n_edge_all, edge_all, is_sort)
+    !> index を累積加算で更新
+    pos = 0
+    do i = 1, graph%n_vertex
+      pos = pos + add_count(i)
+      graph%index(i + 1) = graph%index(i + 1) + pos
+    enddo
+
+    !> item を更新
+    if(allocated(graph%item)) call monolis_dealloc_I_1d(graph%item)
+    call monolis_alloc_I_1d(graph%item, n_edge_all)
+    graph%item(:) = new_item(:)
+
+    !> ソート
+    if(is_sort)then
+      do i = 1, graph%n_vertex
+        jS = graph%index(i) + 1
+        jE = graph%index(i + 1)
+        if(jS <= jE) call monolis_qsort_I_1d(graph%item, jS, jE)
+      enddo
+    endif
   end subroutine gedatsu_graph_add_edge
 
   !> @ingroup graph_basic
