@@ -1,4 +1,5 @@
 #include <stdlib.h>
+#include <stdio.h>
 #include <stdbool.h>
 #include "gedatsu_dlb_comm_nodal_c.h"
 #include "monolis_utils.h"
@@ -14,12 +15,19 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   int* send_n_list = NULL;
   int* recv_n_list = NULL;
   int* send_gid = NULL;
+  int* recv_overlap_gid = NULL;
   int* all_overlap_gid = NULL;
+  int* gid3 = NULL;
+  int* gid4 = NULL;
   int* send_displs = NULL;
   int* recv_displs = NULL;
   int* is_stay = NULL;
-  int i, j, in, comm_size, my_rank, n_item, n_send;
+  int* valid_id = NULL;
+  bool* is_first = NULL;
+  bool* is_use_ovl_id = NULL;
+  int i, j, k, in, comm_size, my_rank, n_item, n_send;
   int n_internal_1, n_internal_2, n_external_3, n_external_4;
+  int n_external, n_valid;
 
   /* MPI情報の取得 */
   my_rank = monolis_mpi_get_local_my_rank(com->comm);
@@ -178,12 +186,12 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
     send_gid = monolis_alloc_I_1d(send_gid, 1);
   }
 
-  n_item = 0;
+  n_external_4 = 0;
   for(i = 0; i < comm_size; i++) {
-    n_item += recv_n_list[i];
+    n_external_4 += recv_n_list[i];
   }
 
-  all_overlap_gid = monolis_alloc_I_1d(all_overlap_gid, n_item);
+  recv_overlap_gid = monolis_alloc_I_1d(recv_overlap_gid, n_external_4);
   send_displs = monolis_alloc_I_1d(send_displs, comm_size);
   recv_displs = monolis_alloc_I_1d(recv_displs, comm_size);
 
@@ -198,15 +206,60 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   }
 
   monolis_alltoall_V_I(comm_size, 
-    send_displs[comm_size-1], send_gid, send_n_list, send_displs,
-    recv_displs[comm_size-1], all_overlap_gid, recv_n_list, recv_displs, com->comm);
+    n_send, send_gid, send_n_list, send_displs,
+    n_external_4, recv_overlap_gid, recv_n_list, recv_displs, com->comm);
 
-  /* ソートして重複を除去 */
-  monolis_qsort_I_1d(all_overlap_gid, n_item, 1, n_item);
-  monolis_get_uniq_array_I(all_overlap_gid, n_item, &n_external_4);
+  /* オーバーラップ部分の重複削除 */
+  /* (3) には重複はないが、(3)-(4) 間および (4) の内部で重複が起こり得る */
+  all_overlap_gid = monolis_alloc_I_1d(all_overlap_gid, n_external_3 + n_external_4);
+  gid3 = monolis_alloc_I_1d(gid3, n_external_3);
+  gid4 = monolis_alloc_I_1d(gid4, n_external_4);
+
+  in = 0;
+  for(i = 0; i < dlb->old.n_vertex; i++) {
+    if(is_stay[i]) {
+      all_overlap_gid[in] = graph->vertex_id[i];
+      gid3[in] = graph->vertex_id[i];
+      in++;
+    }
+  }
+
+  for(i = 0; i < n_external_4; i++) {
+    all_overlap_gid[in] = recv_overlap_gid[i];
+    in++;
+  }
+
+  for(i = 0; i < n_external_4; i++) {
+    gid4[i] = recv_overlap_gid[i];
+  }
+
+  /* ソートして重複を除去・通信テーブル修正 */
+  monolis_qsort_I_1d(all_overlap_gid, n_external_3 + n_external_4, 0, n_external_3 + n_external_4 - 1);
+  monolis_qsort_I_1d(gid3, n_external_3, 0, n_external_3 - 1);
+  monolis_qsort_I_1d(gid4, n_external_4, 0, n_external_4 - 1);
+  monolis_get_uniq_array_I(gid4, n_external_4, &n_item);
+
+  is_first = (bool*)malloc(n_external_4 * sizeof(bool));
+  is_use_ovl_id = (bool*)calloc(n_external_4, sizeof(bool));
+  for(i = 0; i < n_external_4; i++) {
+    is_first[i] = true;
+  }
+
+  n_external = n_external_3;
+  for(i = 0; i < n_external_4; i++) {
+    int val = recv_overlap_gid[i];
+    monolis_bsearch_I(gid3, n_external_3, 0, n_external_3 - 1, val, &j);
+    monolis_bsearch_I(gid4, n_item, 0, n_item - 1, val, &k);
+
+    if(j == -1 && is_first[k]) {
+      is_first[k] = false;
+      is_use_ovl_id[i] = true;
+      n_external++;
+    }
+  }
 
   /* グラフをマージ */
-  dlb->new.n_vertex = dlb->new.n_internal_vertex + n_external_3 + n_external_4;
+  dlb->new.n_vertex = dlb->new.n_internal_vertex + n_external;
 
   dlb->old.vertex_id = monolis_alloc_I_1d(dlb->old.vertex_id, dlb->old.n_vertex);
   dlb->new.vertex_id = monolis_alloc_I_1d(dlb->new.vertex_id, dlb->new.n_vertex);
@@ -249,8 +302,10 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
 
   /* 条件 (4) */
   for(i = 0; i < n_external_4; i++) {
-    dlb->new.vertex_id[in] = all_overlap_gid[i];
-    in++;
+    if(is_use_ovl_id[i]) {
+      dlb->new.vertex_id[in] = recv_overlap_gid[i];
+      in++;
+    }
   }
 
   /* halo 通信の構築 */
@@ -259,6 +314,19 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
     dlb->new.n_vertex,
     dlb->new.vertex_id,
     &dlb->COM_overlap);
+
+  /* 重複チェック（修正後は重複がない） */
+  valid_id = monolis_alloc_I_1d(valid_id, dlb->new.n_vertex);
+  for(i = 0; i < dlb->new.n_vertex; i++) {
+    valid_id[i] = dlb->new.vertex_id[i];
+  }
+  monolis_qsort_I_1d(valid_id, dlb->new.n_vertex, 0, dlb->new.n_vertex - 1);
+  monolis_get_uniq_array_I(valid_id, dlb->new.n_vertex, &n_valid);
+  if(n_valid != dlb->new.n_vertex) {
+    fprintf(stderr, "ERROR: gedatsu_dlb_get_nodal_graph_comm_table on %d\n", monolis_mpi_get_global_my_rank());
+    fprintf(stderr, "Global ID duplication\n");
+    exit(1);
+  }
 
   /* メモリ解放 */
   for(i = 0; i < comm_size; i++) {
@@ -269,10 +337,16 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   monolis_dealloc_I_1d(&send_n_list);
   monolis_dealloc_I_1d(&recv_n_list);
   monolis_dealloc_I_1d(&send_gid);
+  monolis_dealloc_I_1d(&recv_overlap_gid);
   monolis_dealloc_I_1d(&all_overlap_gid);
+  monolis_dealloc_I_1d(&gid3);
+  monolis_dealloc_I_1d(&gid4);
   monolis_dealloc_I_1d(&send_displs);
   monolis_dealloc_I_1d(&recv_displs);
+  monolis_dealloc_I_1d(&valid_id);
   if(is_stay) free(is_stay);
+  if(is_first) free(is_first);
+  if(is_use_ovl_id) free(is_use_ovl_id);
 }
 
 /* 元の領域番号の取得 */
@@ -309,30 +383,25 @@ void gedatsu_dlb_get_move_internal_vertex(
   /* 内部節点として送信する計算点を判定 */
   is_external_neib = (bool*)calloc(graph->n_vertex, sizeof(bool));
 
-  /* is_moveを初期化 */
   for(i = 0; i < graph->n_vertex; i++) {
-    is_move[i] = 0;
-  }
-
-  for(i = 0; i < graph->n_vertex; i++) {
-    if(domain_id_org[i] == my_rank) continue;
-    jS = graph->index[i];
-    jE = graph->index[i + 1];
-    for(j = jS; j < jE; j++) {
-      in = graph->item[j];
-      is_external_neib[in] = true;
+    if(domain_id_org[i] == did) {
+      jS = graph->index[i];
+      jE = graph->index[i + 1];
+      for(j = jS; j < jE; j++) {
+        in = graph->item[j];
+        is_external_neib[in] = true;
+      }
     }
   }
 
-  for(i = 0; i < graph->n_vertex; i++) {
-    if(domain_id_org[i] == my_rank && graph->vertex_domain_id[i] == did &&
-       !is_external_neib[i]) {
+  for(i = 0; i < graph->n_internal_vertex; i++) {
+    if(graph->vertex_domain_id[i] == did && !is_external_neib[i]) {
       is_move[i] = 1;
     }
   }
 
   *n_move_vertex = 0;
-  for(i = 0; i < graph->n_vertex; i++) {
+  for(i = 0; i < graph->n_internal_vertex; i++) {
     if(is_move[i] == 1) (*n_move_vertex)++;
   }
 
@@ -349,41 +418,23 @@ void gedatsu_dlb_get_move_overlap_vertex(
   int did)
 {
   int i, j, in, jS, jE;
-  bool* is_internal_neib = NULL;
-  bool* is_external_neib = NULL;
-
-  is_internal_neib = (bool*)calloc(graph->n_vertex, sizeof(bool));
-  is_external_neib = (bool*)calloc(graph->n_vertex, sizeof(bool));
 
   /* is_moveを初期化 */
   for(i = 0; i < graph->n_vertex; i++) {
     is_move[i] = 0;
   }
 
-  for(i = 0; i < graph->n_vertex; i++) {
-    if(domain_id_org[i] == my_rank) continue;
-    jS = graph->index[i];
-    jE = graph->index[i + 1];
-    for(j = jS; j < jE; j++) {
-      in = graph->item[j];
-      is_external_neib[in] = true;
-    }
-  }
-
-  for(i = 0; i < graph->n_vertex; i++) {
-    if(graph->vertex_domain_id[i] != did) continue;
-    jS = graph->index[i];
-    jE = graph->index[i + 1];
-    for(j = jS; j < jE; j++) {
-      in = graph->item[j];
-      is_internal_neib[in] = true;
-    }
-  }
-
-  for(i = 0; i < graph->n_vertex; i++) {
-    if(domain_id_org[i] == my_rank && graph->vertex_domain_id[i] == my_rank &&
-       is_internal_neib[i] && !is_external_neib[i]) {
-      is_move[i] = 1;
+  /* 更新後の rank_n の外点 */
+  for(i = 0; i < graph->n_internal_vertex; i++) {
+    if(domain_id_org[i] != did && graph->vertex_domain_id[i] == did) {
+      jS = graph->index[i];
+      jE = graph->index[i + 1];
+      for(j = jS; j < jE; j++) {
+        in = graph->item[j];
+        if(graph->vertex_domain_id[in] != did) {
+          is_move[in] = 1;
+        }
+      }
     }
   }
 
@@ -391,9 +442,6 @@ void gedatsu_dlb_get_move_overlap_vertex(
   for(i = 0; i < graph->n_vertex; i++) {
     if(is_move[i] == 1) (*n_move_vertex)++;
   }
-
-  free(is_internal_neib);
-  free(is_external_neib);
 }
 
 /* 外部計算点のうち、維持する計算点数の取得 */
