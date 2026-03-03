@@ -6,6 +6,7 @@
 extern "C" {
 #endif
 
+#include <stdbool.h>
 #include "gedatsu_def_graph_c.h"
 #include "gedatsu_def_dlb_c.h"
 #include "monolis_utils.h"
@@ -67,9 +68,8 @@ void gedatsu_dlb_convert_conn_gid_to_lid(
  * @param[in] graph グラフ構造体
  * @param[out] n_send_conn 送信する要素数
  * @param[out] is_send_conn 送信する要素フラグ
- * @param[in] domain_id_org 元の領域番号
+ * @param[in] is_internal 内部領域フラグ配列
  * @param[in] domain_id_new 新しい領域番号
- * @param[in] my_rank 自プロセスランク
  * @param[in] did 送信先領域番号
  * @ingroup dlb
  */
@@ -77,9 +77,8 @@ void gedatsu_dlb_get_move_connectivity(
   GEDATSU_GRAPH* graph,
   int* n_send_conn,
   int* is_send_conn,
-  int* domain_id_org,
+  bool* is_internal,
   int* domain_id_new,
-  int my_rank,
   int did);
 
 #ifdef __cplusplus

@@ -24,13 +24,13 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
 
 /**
  * @brief 元の領域番号の取得
- * @param[in] graph グラフ構造体
+ * @param[in] n 配列長さ
  * @param[in] com COM 構造体
  * @param[out] domain_id_org 元の領域番号
  * @ingroup dlb
  */
 void gedatsu_dlb_get_domain_id_org(
-  GEDATSU_GRAPH* graph,
+  int n,
   MONOLIS_COM* com,
   int** domain_id_org);
 
@@ -40,7 +40,6 @@ void gedatsu_dlb_get_domain_id_org(
  * @param[out] n_move_vertex 送信する計算点数
  * @param[out] is_move 計算点のフラグ
  * @param[in] domain_id_org 元の領域番号
- * @param[in] my_rank 領域番号
  * @param[in] did 送信先領域番号
  * @ingroup dlb
  */
@@ -49,7 +48,6 @@ void gedatsu_dlb_get_move_internal_vertex(
   int* n_move_vertex,
   int* is_move,
   int* domain_id_org,
-  int my_rank,
   int did);
 
 /**
@@ -58,7 +56,6 @@ void gedatsu_dlb_get_move_internal_vertex(
  * @param[out] n_move_vertex 送信する計算点数
  * @param[out] is_move 計算点のフラグ
  * @param[in] domain_id_org 元の領域番号
- * @param[in] my_rank 領域番号
  * @param[in] did 送信先領域番号
  * @ingroup dlb
  */
@@ -67,7 +64,6 @@ void gedatsu_dlb_get_move_overlap_vertex(
   int* n_move_vertex,
   int* is_move,
   int* domain_id_org,
-  int my_rank,
   int did);
 
 /**

@@ -36,7 +36,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   /* update_dbの初期化 */
   update_db = (GEDATSU_UPDATE_DB*)calloc(comm_size, sizeof(GEDATSU_UPDATE_DB));
   
-  gedatsu_dlb_get_domain_id_org(graph, com, &domain_id_org);
+  gedatsu_dlb_get_domain_id_org(graph->n_vertex, com, &domain_id_org);
 
   /* 内部節点セクション */
   /* 条件 (1) による内部節点の判定 */
@@ -53,7 +53,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
     if(i == my_rank) continue;
     update_db[i].is_send_node = monolis_alloc_I_1d(update_db[i].is_send_node, graph->n_vertex);
     gedatsu_dlb_get_move_internal_vertex(graph, &update_db[i].n_send_node, 
-      update_db[i].is_send_node, domain_id_org, my_rank, i);
+      update_db[i].is_send_node, domain_id_org, i);
   }
 
   /* 内部節点のみの送信数を数える */
@@ -146,7 +146,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   for(i = 0; i < comm_size; i++) {
     if(i == my_rank) continue;
     gedatsu_dlb_get_move_overlap_vertex(graph, &update_db[i].n_send_node,
-      update_db[i].is_send_node, domain_id_org, my_rank, i);
+      update_db[i].is_send_node, domain_id_org, i);
   }
 
   for(i = 0; i < comm_size; i++) {
@@ -351,21 +351,22 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
 
 /* 元の領域番号の取得 */
 void gedatsu_dlb_get_domain_id_org(
-  GEDATSU_GRAPH* graph,
+  int n,
   MONOLIS_COM* com,
   int** domain_id_org)
 {
   int my_rank, i;
+  double tcomm;
 
-  *domain_id_org = monolis_alloc_I_1d(*domain_id_org, graph->n_vertex);
+  *domain_id_org = monolis_alloc_I_1d(*domain_id_org, n);
 
   my_rank = monolis_mpi_get_local_my_rank(com->comm);
 
-  for(i = 0; i < graph->n_vertex; i++) {
+  for(i = 0; i < n; i++) {
     (*domain_id_org)[i] = my_rank;
   }
 
-  monolis_update_vertex_domain_id(*domain_id_org, graph->n_vertex, com);
+  monolis_mpi_update_I(com, n, 1, *domain_id_org);
 }
 
 /* 内部計算点のうち、送信する計算点数の取得 */
@@ -374,7 +375,6 @@ void gedatsu_dlb_get_move_internal_vertex(
   int* n_move_vertex,
   int* is_move,
   int* domain_id_org,
-  int my_rank,
   int did)
 {
   int i, j, in, jS, jE;
@@ -414,7 +414,6 @@ void gedatsu_dlb_get_move_overlap_vertex(
   int* n_move_vertex,
   int* is_move,
   int* domain_id_org,
-  int my_rank,
   int did)
 {
   int i, j, in, jS, jE;
