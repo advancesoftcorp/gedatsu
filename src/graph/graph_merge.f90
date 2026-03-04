@@ -188,7 +188,7 @@ contains
     integer(kint) :: n_conn_vertex, n_conn_internal_vertex, n_conn_overlap_vertex, n_nodal_vertex
     integer(kint), allocatable :: conn_vertex_id(:), conn_internal_vertex_id(:), conn_overlap_vertex_id(:), &
     & conn_vertex_id_notsorted(:)
-    integer(kint), allocatable :: nodal_vertex_id(:), nodal_vertex_id_notsorted(:), edge(:,:), &
+    integer(kint), allocatable :: nodal_vertex_id(:), nodal_vertex_id_notsorted(:), &
     & perm(:), global_id_in_merged_graph(:), which_conn_graph(:), local_id_in_conn_graph(:)
     integer(kint), allocatable :: temp1(:), temp2(:)
     logical, allocatable :: is_conn_internal(:)
@@ -318,32 +318,38 @@ contains
       local_id_in_conn_graph(i) = temp2(tmp)
     enddo
 
-    !> CSR 形式グラフの作成
-    do i = 1, merged_conn_graph%n_vertex  !>「抽出して足す」を繰り返す
-      !グローバル要素番号取得
+    !> CSR 形式グラフの作成（2パス方式：O(V*logV + E*logN)）
+    !> パス1: 各頂点のエッジ数をカウントして index 配列を直接構築
+    merged_conn_graph%index(1) = 0
+    do i = 1, merged_conn_graph%n_vertex
       val = merged_conn_graph%vertex_id(i)
-      ! グローバル要素番号に対して二分探索→iとローカル番号がわかるので、要素を抽出できる
-      call monolis_bsearch_I(global_id_in_merged_graph, 1, n_conn_vertex, val, idx) !> // TODO 重複削除していないが、ソートはされているので二分探索使っても問題ない？
-
+      call monolis_bsearch_I(global_id_in_merged_graph, 1, n_conn_vertex, val, idx)
       iS = conn_graphs(which_conn_graph(idx))%index(local_id_in_conn_graph(idx)) + 1
       iE = conn_graphs(which_conn_graph(idx))%index(local_id_in_conn_graph(idx) + 1)
-
-      !> edgeに追加
       n_edge = iE - iS + 1
-      call monolis_dealloc_I_2d(edge)
-      call monolis_alloc_I_2d(edge, 2, n_edge)
-      edge(1,:) = i
-      edge(2,1:n_edge) = conn_graphs(which_conn_graph(idx))%item(iS:iE)
+      merged_conn_graph%index(i+1) = merged_conn_graph%index(i) + n_edge
+    enddo
 
-      !> edge の計算点番号を「ソートしていない本来の結合後ローカル番号」に変換
+    !> item 配列を一括確保
+    n_edge = merged_conn_graph%index(merged_conn_graph%n_vertex + 1)
+    if(allocated(merged_conn_graph%item)) call monolis_dealloc_I_1d(merged_conn_graph%item)
+    call monolis_alloc_I_1d(merged_conn_graph%item, n_edge)
+
+    !> パス2: item 配列に直接書き込み
+    do i = 1, merged_conn_graph%n_vertex
+      val = merged_conn_graph%vertex_id(i)
+      call monolis_bsearch_I(global_id_in_merged_graph, 1, n_conn_vertex, val, idx)
+      iS = conn_graphs(which_conn_graph(idx))%index(local_id_in_conn_graph(idx)) + 1
+      iE = conn_graphs(which_conn_graph(idx))%index(local_id_in_conn_graph(idx) + 1)
+      n_edge = iE - iS + 1
+
+      !> 計算点番号を「ソートしていない本来の結合後ローカル番号」に変換して直接書き込み
       do j = 1, n_edge
-        tmp = edge(2,j)     !> 結合前ローカル番号
+        tmp = conn_graphs(which_conn_graph(idx))%item(iS + j - 1)  !> 結合前ローカル番号
         val = nodal_graphs(which_conn_graph(idx))%vertex_id(tmp)    !> グローバル番号
         call monolis_bsearch_I(nodal_vertex_id, 1, n_nodal_vertex, val, tmp)  !> 結合後ソート後ローカル番号
-        edge(2,j) = nodal_vertex_id_notsorted(tmp)  !> 結合後ソート前ローカル番号
+        merged_conn_graph%item(merged_conn_graph%index(i) + j) = nodal_vertex_id_notsorted(tmp)  !> 結合後ソート前ローカル番号
       enddo
-
-      call gedatsu_graph_add_edge(merged_conn_graph, n_edge, edge, .false.)
     enddo
   end subroutine gedatsu_merge_connectivity_subgraphs
 
