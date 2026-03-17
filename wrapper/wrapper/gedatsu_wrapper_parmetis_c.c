@@ -1,5 +1,6 @@
 #include <stdlib.h>
 #include <stdio.h>
+#include <mpi.h>
 #include "gedatsu_wrapper_parmetis_c.h"
 #include "monolis_utils.h"
 #include "parmetis.h"
@@ -97,9 +98,10 @@ void gedatsu_repart_graph_parmetis_with_weight(
     }
 
     /* ParMETIS呼び出し */
+    MPI_Comm c_comm = MPI_Comm_f2c(comm);
     int result = ParMETIS_V3_AdaptiveRepart(vtxdist, index, item,
       node_wgt_ptr, vsize, edge_wgt_ptr, &wflag, &nflag, &ncon,
-      &n_part, tpwgts, ubvec, &itr_val, options, edgecut, part_id, &comm);
+      &n_part, tpwgts, ubvec, &itr_val, options, edgecut, part_id, &c_comm);
 
     if(result != 1) {
       printf("ParMETIS_V3_AdaptiveRepart failed with return code %d\n", result);
