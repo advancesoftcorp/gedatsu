@@ -1,7 +1,8 @@
 #include <stdlib.h>
 #include <stdio.h>
-#include "wrapper_parmetis_c.h"
+#include "gedatsu_wrapper_parmetis_c.h"
 #include "monolis_utils.h"
+#include "parmetis.h"
 
 /* ParMETIS ラッパー関数（グラフ重みなし） */
 void gedatsu_repart_graph_parmetis(
@@ -72,7 +73,7 @@ void gedatsu_repart_graph_parmetis_with_weight(
     int* node_wgt_ptr = NULL;
     if(node_wgt != NULL) {
       wflag = 2; /* Only node weight */
-      node_wgt_ptr = node_wgt[0]; /* 第1次元の重みを使用 */
+      node_wgt_ptr = &node_wgt[0]; /* 第1次元の重みを使用 */
     }
 
     /* エッジ重みの処理 */
@@ -83,7 +84,7 @@ void gedatsu_repart_graph_parmetis_with_weight(
       } else {
         wflag = 1; /* Only edge weight */
       }
-      edge_wgt_ptr = edge_wgt[0]; /* 第1次元の重みを使用 */
+      edge_wgt_ptr = &edge_wgt[0]; /* 第1次元の重みを使用 */
     }
 
     /* パラメータ設定 */

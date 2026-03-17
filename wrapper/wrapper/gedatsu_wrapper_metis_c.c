@@ -1,7 +1,8 @@
 #include <stdlib.h>
 #include <stdio.h>
-#include "wrapper_metis_c.h"
+#include "gedatsu_wrapper_metis_c.h"
 #include "monolis_utils.h"
+#include "metis.h"
 
 /* METIS ラッパー関数（グラフ重みなし） */
 void gedatsu_part_graph_metis(

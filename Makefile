@@ -104,6 +104,10 @@ SRC_DEF_C = \
   gedatsu_def_graph_c.c \
   gedatsu_def_dlb_c.c
 
+SRC_WRAP_C = \
+  gedatsu_wrapper_metis_c.c \
+  gedatsu_wrapper_parmetis_c.c
+
 SRC_GRAPH_C = \
   gedatsu_graph_convert_c.c \
   gedatsu_graph_handler_c.c \
@@ -117,6 +121,7 @@ SRC_DLB_C = \
 
 SRC_ALL_C = \
 $(addprefix define/, $(SRC_DEF_C)) \
+$(addprefix wrapper/, $(SRC_WRAP_C)) \
 $(addprefix graph/, $(SRC_GRAPH_C)) \
 $(addprefix dlb/, $(SRC_DLB_C))
 
