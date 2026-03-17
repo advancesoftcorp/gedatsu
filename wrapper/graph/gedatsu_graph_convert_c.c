@@ -70,13 +70,13 @@ void gedatsu_convert_simple_mesh_to_nodal_graph(
 
 /** コネクティビティグラフから単一メッシュ形式に変換 */
 void gedatsu_convert_connectivity_graph_to_simple_mesh(
-  int   n_vertex,
-  int*  index,
-  int*  item,
-  int*  n_node,
-  int*  n_elem,
-  int*  n_base,
-  int** elem)
+  int    n_vertex,
+  int*   index,
+  int*   item,
+  int*   n_node,
+  int*   n_elem,
+  int*   n_base,
+  int*** elem)
 {
   int i, j, jS, jE, n_node_per_elem, max_val;
 
@@ -90,7 +90,10 @@ void gedatsu_convert_connectivity_graph_to_simple_mesh(
   }
   *n_node = max_val;
 
-  *elem = (int*)calloc((*n_base) * (*n_elem), sizeof(int));
+  *elem = (int**)calloc(*n_elem, sizeof(int*));
+  for(i = 0; i < *n_elem; i++) {
+    (*elem)[i] = (int*)calloc(*n_base, sizeof(int));
+  }
 
   for(i = 0; i < *n_elem; i++) {
     jS = index[i];
@@ -106,7 +109,7 @@ void gedatsu_convert_connectivity_graph_to_simple_mesh(
     }
 
     for(j = 0; j < *n_base; j++) {
-      (*elem)[(*n_base) * i + j] = item[jS + j];
+      (*elem)[i][j] = item[jS + j];
     }
   }
 }

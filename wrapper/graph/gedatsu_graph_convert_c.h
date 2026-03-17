@@ -72,13 +72,13 @@ void gedatsu_convert_simple_mesh_to_nodal_graph(
  * @ingroup graph_conv
  */
 void gedatsu_convert_connectivity_graph_to_simple_mesh(
-  int   n_vertex,
-  int*  index,
-  int*  item,
-  int*  n_node,
-  int*  n_elem,
-  int*  n_base,
-  int** elem);
+  int    n_vertex,
+  int*   index,
+  int*   item,
+  int*   n_node,
+  int*   n_elem,
+  int*   n_base,
+  int*** elem);
 
 #ifdef __cplusplus
 }
