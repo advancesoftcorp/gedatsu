@@ -13,7 +13,7 @@ void gedatsu_dlb_initialize(
   
   /* graph 構造体の初期化 */
   gedatsu_graph_initialize(&dlb->old);
-  gedatsu_graph_initialize(&dlb->new);
+  gedatsu_graph_initialize(&dlb->new_graph);
   
   /* perm 配列の初期化 */
   monolis_dealloc_I_1d(&dlb->perm);
@@ -32,7 +32,7 @@ void gedatsu_dlb_finalize(
   
   /* graph 構造体の終了処理 */
   gedatsu_graph_finalize(&dlb->old);
-  gedatsu_graph_finalize(&dlb->new);
+  gedatsu_graph_finalize(&dlb->new_graph);
   
   /* perm 配列の解放 */
   monolis_dealloc_I_1d(&dlb->perm);

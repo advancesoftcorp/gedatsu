@@ -18,7 +18,7 @@ typedef struct {
   /** 更新前の情報（ただし、domain_id だけは更新後の情報） */
   GEDATSU_GRAPH old;
   /** 更新後の情報（節点数も更新されている） */
-  GEDATSU_GRAPH new;
+  GEDATSU_GRAPH new_graph;
   /** 更新前後の計算点の対応関係 */
   int* perm;
   /** グローバル計算点 id（conn が使用） */

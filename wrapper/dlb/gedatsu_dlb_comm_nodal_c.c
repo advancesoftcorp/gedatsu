@@ -128,7 +128,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
 
   monolis_get_sequence_array_I(dlb->COM_internal.recv_item, n_internal_2, n_internal_1 + 1, 1);
 
-  dlb->new.n_internal_vertex = n_internal_1 + n_internal_2;
+  dlb->new_graph.n_internal_vertex = n_internal_1 + n_internal_2;
 
   /* 条件 (3) によるオーバーラップ節点の判定 */
   gedatsu_dlb_get_stay_overlap_vertex(graph, &n_external_3, &is_stay, my_rank);
@@ -259,10 +259,10 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   }
 
   /* グラフをマージ */
-  dlb->new.n_vertex = dlb->new.n_internal_vertex + n_external;
+  dlb->new_graph.n_vertex = dlb->new_graph.n_internal_vertex + n_external;
 
   dlb->old.vertex_id = monolis_alloc_I_1d(dlb->old.vertex_id, dlb->old.n_vertex);
-  dlb->new.vertex_id = monolis_alloc_I_1d(dlb->new.vertex_id, dlb->new.n_vertex);
+  dlb->new_graph.vertex_id = monolis_alloc_I_1d(dlb->new_graph.vertex_id, dlb->new_graph.n_vertex);
   for(i = 0; i < graph->n_vertex; i++) {
     dlb->old.vertex_id[i] = graph->vertex_id[i];
   }
@@ -276,7 +276,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   in = 0;
   for(i = 0; i < dlb->old.n_vertex; i++) {
     if(dlb->old.vertex_domain_id[i] == my_rank) {
-      dlb->new.vertex_id[in] = dlb->old.vertex_id[i];
+      dlb->new_graph.vertex_id[in] = dlb->old.vertex_id[i];
       dlb->perm[i] = in;
       in++;
     }
@@ -284,18 +284,18 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
 
   /* 条件 (2) */
   monolis_SendRecv_I_c_main(
-    dlb->old.n_vertex, dlb->new.n_vertex, 1, 
-    dlb->old.vertex_id, dlb->new.vertex_id, dlb->COM_internal.comm,
+    dlb->old.n_vertex, dlb->new_graph.n_vertex, 1, 
+    dlb->old.vertex_id, dlb->new_graph.vertex_id, dlb->COM_internal.comm,
     dlb->COM_internal.recv_n_neib, dlb->COM_internal.recv_index[dlb->COM_internal.recv_n_neib],
     dlb->COM_internal.recv_neib_pe, dlb->COM_internal.recv_index, dlb->COM_internal.recv_item,
     dlb->COM_internal.send_n_neib, dlb->COM_internal.send_index[dlb->COM_internal.send_n_neib],
     dlb->COM_internal.send_neib_pe, dlb->COM_internal.send_index, dlb->COM_internal.send_item);
 
   /* 条件 (3) */
-  in = dlb->new.n_internal_vertex;
+  in = dlb->new_graph.n_internal_vertex;
   for(i = 0; i < dlb->old.n_vertex; i++) {
     if(is_stay[i]) {
-      dlb->new.vertex_id[in] = dlb->old.vertex_id[i];
+      dlb->new_graph.vertex_id[in] = dlb->old.vertex_id[i];
       in++;
     }
   }
@@ -303,26 +303,26 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
   /* 条件 (4) */
   for(i = 0; i < n_external_4; i++) {
     if(is_use_ovl_id[i]) {
-      dlb->new.vertex_id[in] = recv_overlap_gid[i];
+      dlb->new_graph.vertex_id[in] = recv_overlap_gid[i];
       in++;
     }
   }
 
   /* halo 通信の構築 */
   monolis_com_get_comm_table_parallel(
-    dlb->new.n_internal_vertex,
-    dlb->new.n_vertex,
-    dlb->new.vertex_id,
+    dlb->new_graph.n_internal_vertex,
+    dlb->new_graph.n_vertex,
+    dlb->new_graph.vertex_id,
     &dlb->COM_overlap);
 
   /* 重複チェック（修正後は重複がない） */
-  valid_id = monolis_alloc_I_1d(valid_id, dlb->new.n_vertex);
-  for(i = 0; i < dlb->new.n_vertex; i++) {
-    valid_id[i] = dlb->new.vertex_id[i];
+  valid_id = monolis_alloc_I_1d(valid_id, dlb->new_graph.n_vertex);
+  for(i = 0; i < dlb->new_graph.n_vertex; i++) {
+    valid_id[i] = dlb->new_graph.vertex_id[i];
   }
-  monolis_qsort_I_1d(valid_id, dlb->new.n_vertex, 0, dlb->new.n_vertex - 1);
-  monolis_get_uniq_array_I(valid_id, dlb->new.n_vertex, &n_valid);
-  if(n_valid != dlb->new.n_vertex) {
+  monolis_qsort_I_1d(valid_id, dlb->new_graph.n_vertex, 0, dlb->new_graph.n_vertex - 1);
+  monolis_get_uniq_array_I(valid_id, dlb->new_graph.n_vertex, &n_valid);
+  if(n_valid != dlb->new_graph.n_vertex) {
     fprintf(stderr, "ERROR: gedatsu_dlb_get_nodal_graph_comm_table on %d\n", monolis_mpi_get_global_my_rank());
     fprintf(stderr, "Global ID duplication\n");
     exit(1);

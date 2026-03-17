@@ -75,7 +75,7 @@ void gedatsu_dlb_get_new_n_vertex(
   GEDATSU_DLB* dlb,
   int* n_vertex)
 {
-  *n_vertex = dlb->new.n_vertex;
+  *n_vertex = dlb->new_graph.n_vertex;
 }
 
 /* 負荷分散：更新後のグラフの内部ノード数を取得 */
@@ -83,7 +83,7 @@ void gedatsu_dlb_get_new_n_internal_vertex(
   GEDATSU_DLB* dlb,
   int* n_internal_vertex)
 {
-  *n_internal_vertex = dlb->new.n_internal_vertex;
+  *n_internal_vertex = dlb->new_graph.n_internal_vertex;
 }
 
 /* 負荷分散：ノードグラフ情報の通信テーブル更新 */
@@ -126,7 +126,7 @@ void gedatsu_dlb_update_I_1d(
 
   monolis_SendRecv_I_c_main(
     dlb->old.n_vertex,
-    dlb->new.n_vertex,
+    dlb->new_graph.n_vertex,
     ndof,
     var_org,
     var_new,
@@ -142,7 +142,7 @@ void gedatsu_dlb_update_I_1d(
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item);
 
-  monolis_mpi_update_I(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
+  monolis_mpi_update_I(&dlb->COM_overlap, dlb->new_graph.n_vertex, ndof, var_new);
 }
 
 /* 負荷分散：1次元整数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ） */
@@ -159,9 +159,9 @@ void gedatsu_dlb_update_V_I_1d(
   int* temp_2 = NULL;
 
   temp_1 = monolis_alloc_I_1d(temp_1, dlb->old.n_vertex + 1);
-  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new.n_vertex + 1);
+  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new_graph.n_vertex + 1);
   monolis_get_ndof_index_from_ndof_list(dlb->old.n_vertex, n_dof_list_in, temp_1);
-  monolis_get_ndof_index_from_ndof_list(dlb->new.n_vertex, n_dof_list_out, temp_2);
+  monolis_get_ndof_index_from_ndof_list(dlb->new_graph.n_vertex, n_dof_list_out, temp_2);
 
   for(i = 0; i < dlb->old.n_vertex; i++) {
     in = dlb->perm[i];
@@ -174,11 +174,11 @@ void gedatsu_dlb_update_V_I_1d(
   monolis_SendRecv_V_I_c_main(
     temp_1[dlb->old.n_vertex],
     var_org,
-    temp_2[dlb->new.n_vertex],
+    temp_2[dlb->new_graph.n_vertex],
     var_new,
     dlb->old.n_vertex + 1,
     temp_1,
-    dlb->new.n_vertex + 1,
+    dlb->new_graph.n_vertex + 1,
     temp_2,
     dlb->COM_internal.comm,
     dlb->COM_internal.recv_n_neib,
@@ -192,7 +192,7 @@ void gedatsu_dlb_update_V_I_1d(
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item);
 
-  monolis_mpi_update_V_I(&dlb->COM_overlap, dlb->new.n_vertex, temp_2, var_new);
+  monolis_mpi_update_V_I(&dlb->COM_overlap, dlb->new_graph.n_vertex, temp_2, var_new);
 
   monolis_dealloc_I_1d(&temp_1);
   monolis_dealloc_I_1d(&temp_2);
@@ -218,7 +218,7 @@ void gedatsu_dlb_update_R_1d(
 
   monolis_SendRecv_R_c_main(
     dlb->old.n_vertex,
-    dlb->new.n_vertex,
+    dlb->new_graph.n_vertex,
     ndof,
     var_org,
     var_new,
@@ -234,7 +234,7 @@ void gedatsu_dlb_update_R_1d(
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item);
 
-  monolis_mpi_update_R(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
+  monolis_mpi_update_R(&dlb->COM_overlap, dlb->new_graph.n_vertex, ndof, var_new);
 }
 
 /* 負荷分散：1次元実数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ） */
@@ -251,9 +251,9 @@ void gedatsu_dlb_update_V_R_1d(
   int* temp_2 = NULL;
 
   temp_1 = monolis_alloc_I_1d(temp_1, dlb->old.n_vertex + 1);
-  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new.n_vertex + 1);
+  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new_graph.n_vertex + 1);
   monolis_get_ndof_index_from_ndof_list(dlb->old.n_vertex, n_dof_list_in, temp_1);
-  monolis_get_ndof_index_from_ndof_list(dlb->new.n_vertex, n_dof_list_out, temp_2);
+  monolis_get_ndof_index_from_ndof_list(dlb->new_graph.n_vertex, n_dof_list_out, temp_2);
 
   for(i = 0; i < dlb->old.n_vertex; i++) {
     in = dlb->perm[i];
@@ -266,11 +266,11 @@ void gedatsu_dlb_update_V_R_1d(
   monolis_SendRecv_V_R_c_main(
     temp_1[dlb->old.n_vertex],
     var_org,
-    temp_2[dlb->new.n_vertex],
+    temp_2[dlb->new_graph.n_vertex],
     var_new,
     dlb->old.n_vertex + 1,
     temp_1,
-    dlb->new.n_vertex + 1,
+    dlb->new_graph.n_vertex + 1,
     temp_2,
     dlb->COM_internal.comm,
     dlb->COM_internal.recv_n_neib,
@@ -284,7 +284,7 @@ void gedatsu_dlb_update_V_R_1d(
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item);
 
-  monolis_mpi_update_V_R(&dlb->COM_overlap, dlb->new.n_vertex, temp_2, var_new);
+  monolis_mpi_update_V_R(&dlb->COM_overlap, dlb->new_graph.n_vertex, temp_2, var_new);
 
   monolis_dealloc_I_1d(&temp_1);
   monolis_dealloc_I_1d(&temp_2);
@@ -310,7 +310,7 @@ void gedatsu_dlb_update_C_1d(
 
   monolis_SendRecv_C_c_main(
     dlb->old.n_vertex,
-    dlb->new.n_vertex,
+    dlb->new_graph.n_vertex,
     ndof,
     var_org,
     var_new,
@@ -326,7 +326,7 @@ void gedatsu_dlb_update_C_1d(
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item);
 
-  monolis_mpi_update_C(&dlb->COM_overlap, dlb->new.n_vertex, ndof, var_new);
+  monolis_mpi_update_C(&dlb->COM_overlap, dlb->new_graph.n_vertex, ndof, var_new);
 }
 
 /* 負荷分散：1次元複素数配列のアップデート（配列のメモリ再確保、可変ブロックサイズ） */
@@ -343,9 +343,9 @@ void gedatsu_dlb_update_V_C_1d(
   int* temp_2 = NULL;
 
   temp_1 = monolis_alloc_I_1d(temp_1, dlb->old.n_vertex + 1);
-  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new.n_vertex + 1);
+  temp_2 = monolis_alloc_I_1d(temp_2, dlb->new_graph.n_vertex + 1);
   monolis_get_ndof_index_from_ndof_list(dlb->old.n_vertex, n_dof_list_in, temp_1);
-  monolis_get_ndof_index_from_ndof_list(dlb->new.n_vertex, n_dof_list_out, temp_2);
+  monolis_get_ndof_index_from_ndof_list(dlb->new_graph.n_vertex, n_dof_list_out, temp_2);
 
   for(i = 0; i < dlb->old.n_vertex; i++) {
     in = dlb->perm[i];
@@ -358,11 +358,11 @@ void gedatsu_dlb_update_V_C_1d(
   monolis_SendRecv_V_C_c_main(
     temp_1[dlb->old.n_vertex],
     var_org,
-    temp_2[dlb->new.n_vertex],
+    temp_2[dlb->new_graph.n_vertex],
     var_new,
     dlb->old.n_vertex + 1,
     temp_1,
-    dlb->new.n_vertex + 1,
+    dlb->new_graph.n_vertex + 1,
     temp_2,
     dlb->COM_internal.comm,
     dlb->COM_internal.recv_n_neib,
@@ -376,7 +376,7 @@ void gedatsu_dlb_update_V_C_1d(
     dlb->COM_internal.send_index,
     dlb->COM_internal.send_item);
 
-  monolis_mpi_update_V_C(&dlb->COM_overlap, dlb->new.n_vertex, temp_2, var_new);
+  monolis_mpi_update_V_C(&dlb->COM_overlap, dlb->new_graph.n_vertex, temp_2, var_new);
 
   monolis_dealloc_I_1d(&temp_1);
   monolis_dealloc_I_1d(&temp_2);
