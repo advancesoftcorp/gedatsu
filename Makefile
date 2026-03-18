@@ -217,10 +217,10 @@ $(OBJ_DIR)/%.o: $(WRAP_DIR)/%.f90
 	$(FC) $(FFLAGS) $(CPP) $(INCLUDE) $(MOD_DIR) -o $@ -c $<
 
 $(OBJ_DIR)/%.o: $(WRAP_DIR)/%.c
-	$(CC) $(CFLAGS) $(INCLUDE) -o $@ -c $<
+	$(CC) $(CFLAGS) $(INCLUDE) $(PPFLAGS) -o $@ -c $<
 
 $(OBJ_DIR)/%.o: $(TST_WRAP_DIR)/%.c
-	$(CC) $(CFLAGS) $(INCLUDE) -o $@ -c $<
+	$(CC) $(CFLAGS) $(INCLUDE) $(PPFLAGS) -o $@ -c $<
 
 ##> driver auto build rule
 $(BIN_DIR)/%: $(OBJ_DIR)/%.o $(LIB_TARGET)

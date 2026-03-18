@@ -3,7 +3,10 @@
 #include <mpi.h>
 #include "gedatsu_wrapper_parmetis_c.h"
 #include "monolis_utils.h"
+
+#ifndef NO_PARMETIS
 #include "parmetis.h"
+#endif
 
 /* ParMETIS ラッパー関数（グラフ重みなし） */
 void gedatsu_repart_graph_parmetis(
@@ -35,7 +38,7 @@ void gedatsu_repart_graph_parmetis_with_weight(
 {
   if(n_part > 1) {
 #ifdef NO_PARMETIS
-    monolis_std_error_string("gedatsu_repart_graph_parmetis_with_weight: ParMETIS is NOT enabled");
+    printf("gedatsu_repart_graph_parmetis_with_weight: ParMETIS is NOT enabled\n");
     exit(1);
 #else
     int ncon = 1;
