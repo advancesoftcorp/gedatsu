@@ -8,18 +8,18 @@ void gedatsu_dlb_initialize(
   GEDATSU_DLB* dlb)
 {
   /* COM 構造体の初期化 */
-  monolis_com_finalize(&dlb->COM_internal);
-  monolis_com_finalize(&dlb->COM_overlap);
+  monolis_com_nullify(&dlb->COM_internal);
+  monolis_com_nullify(&dlb->COM_overlap);
   
   /* graph 構造体の初期化 */
   gedatsu_graph_initialize(&dlb->old);
   gedatsu_graph_initialize(&dlb->new_graph);
   
   /* perm 配列の初期化 */
-  monolis_dealloc_I_1d(&dlb->perm);
+  dlb->perm =  NULL;
   
   /* gid 配列の初期化 */
-  monolis_dealloc_I_1d(&dlb->gid);
+  dlb->gid = NULL;
 }
 
 /* DLB 構造体の終了関数 */

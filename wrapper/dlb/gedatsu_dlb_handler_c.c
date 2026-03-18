@@ -120,7 +120,7 @@ void gedatsu_dlb_update_I_1d(
     in = dlb->perm[i];
     if(in == -1) continue;
     for(j = 0; j < ndof; j++) {
-      var_new[ndof * (in - 1) + j] = var_org[ndof * i + j];
+      var_new[ndof * in + j] = var_org[ndof * i + j];
     }
   }
 
@@ -212,7 +212,7 @@ void gedatsu_dlb_update_R_1d(
     in = dlb->perm[i];
     if(in == -1) continue;
     for(j = 0; j < ndof; j++) {
-      var_new[ndof * (in - 1) + j] = var_org[ndof * i + j];
+      var_new[ndof * in + j] = var_org[ndof * i + j];
     }
   }
 
@@ -304,7 +304,7 @@ void gedatsu_dlb_update_C_1d(
     in = dlb->perm[i];
     if(in == -1) continue;
     for(j = 0; j < ndof; j++) {
-      var_new[ndof * (in - 1) + j] = var_org[ndof * i + j];
+      var_new[ndof * in + j] = var_org[ndof * i + j];
     }
   }
 
