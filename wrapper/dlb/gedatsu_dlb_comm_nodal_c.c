@@ -126,7 +126,7 @@ void gedatsu_dlb_get_nodal_graph_comm_table(
     }
   }
 
-  monolis_get_sequence_array_I(dlb->COM_internal.recv_item, n_internal_2, n_internal_1 + 1, 1);
+  monolis_get_sequence_array_I(dlb->COM_internal.recv_item, n_internal_2, n_internal_1, 1);
 
   dlb->new_graph.n_internal_vertex = n_internal_1 + n_internal_2;
 
