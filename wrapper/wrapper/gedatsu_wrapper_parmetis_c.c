@@ -45,7 +45,7 @@ void gedatsu_repart_graph_parmetis_with_weight(
     int nz = index[n_vertex];
     int nflag = 0;
     int wflag = 0;
-    
+    int* item_g = NULL;
     int* vsize = NULL;
     int* edgecut = NULL;
     int* options = NULL;
@@ -66,8 +66,9 @@ void gedatsu_repart_graph_parmetis_with_weight(
     }
 
     /* item配列をvertex_id経由で変換 */
+    item_g = monolis_alloc_I_1d(item_g, nz);
     for(int i = 0; i < nz; i++) {
-      item[i] = vertex_id[item[i]];
+      item_g[i] = vertex_id[item[i]];
     }
 
     /* 重みフラグの設定 */
@@ -102,7 +103,7 @@ void gedatsu_repart_graph_parmetis_with_weight(
 
     /* ParMETIS呼び出し */
     MPI_Comm c_comm = MPI_Comm_f2c(comm);
-    int result = ParMETIS_V3_AdaptiveRepart(vtxdist, index, item,
+    int result = ParMETIS_V3_AdaptiveRepart(vtxdist, index, item_g,
       node_wgt_ptr, vsize, edge_wgt_ptr, &wflag, &nflag, &ncon,
       &n_part, tpwgts, ubvec, &itr_val, options, edgecut, part_id, &c_comm);
 
@@ -111,6 +112,7 @@ void gedatsu_repart_graph_parmetis_with_weight(
     }
 
     /* メモリ解放 */
+    monolis_dealloc_I_1d(&item_g);
     free(vsize);
     free(tpwgts);
     free(ubvec);
